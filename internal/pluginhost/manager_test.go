@@ -159,10 +159,10 @@ func TestManagerExternalPluginDiscoveryConfigureAndSearch(t *testing.T) {
 	defer cancel()
 
 	releases, err := mgr.SearchAllIndexers(ctx, pluginsdk.SearchRequest{
-		Query:   "Dune Part Two",
-		Type:    "movie",
-		TmdbID:  693134,
-		ImdbID:  "tt15239678",
+		Query:  "Dune Part Two",
+		Type:   "movie",
+		TmdbID: 693134,
+		ImdbID: "tt15239678",
 	})
 	if err != nil {
 		t.Fatalf("SearchAllIndexers failed: %v", err)
