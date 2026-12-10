@@ -11,6 +11,22 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 10
+    ignore:
+      # Tailwind 4 moves the PostCSS plugin and needs its own migration.
+      - dependency-name: "tailwindcss"
+        versions: [">=4"]
+      # React 19 is a paired upgrade; split bumps fail npm peer resolution.
+      - dependency-name: "react"
+        versions: [">=19"]
+      - dependency-name: "react-dom"
+        versions: [">=19"]
+      - dependency-name: "@types/react"
+        versions: [">=19"]
+      - dependency-name: "@types/react-dom"
+        versions: [">=19"]
+      # lucide-react 1 drops the Github icon used on the status page.
+      - dependency-name: "lucide-react"
+        versions: [">=1"]
 
   - package-ecosystem: github-actions
     directory: /
@@ -29,3 +45,7 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      # Production UI build stays on the Node 24 line pinned in CI.
+      - dependency-name: "node"
+        versions: [">=25"]
