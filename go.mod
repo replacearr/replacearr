@@ -4,7 +4,7 @@ go 1.27.0
 
 require (
 	github.com/Kcchouette/cardigann-go v0.8.0
-	github.com/gen2brain/vpx v0.2.1
+	github.com/gen2brain/vpx v0.4.1
 	github.com/golang-jwt/jwt/v5 v5.3.1
 	golang.org/x/crypto v0.61.0
 	golang.org/x/image v0.47.0
