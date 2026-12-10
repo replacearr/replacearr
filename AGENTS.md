@@ -41,7 +41,7 @@ Replacearr is a single-binary Go replacement for Sonarr, Radarr, and Prowlarr. O
 - Local UI/API checks use `make start` (root `docker-compose.yml`) so media paths match production (`/data/TV`, `/data/Movies`). The dev container runs [Air](https://github.com/air-verse/air) (`.air.toml`) so Go edits rebuild/restart the API process in-place; Vite HMR covers `web/` edits. Restart the compose service only after Dockerfile/entrypoint/Air config changes. Stop with `make stop`.
 - Run `go test -race ./...` for Go changes and `npm run typecheck` in `web/` for UI changes.
 - Do not hand-edit `internal/webui/dist` or `web/dist`. Rebuild with `make build-web`.
-- Do not commit databases, `.env`, API keys, or `./config/`.
+- Do not commit databases, `.env`, API keys, or `./config/`. `make hooks` enables the gitleaks pre-commit hook (`.githooks`); `make secrets` scans history. The dev container installs gitleaks and enables the hook on startup.
 - New permissions go in `internal/domain` and the built-in role seed, then the UI permission list.
 - Compat routes must stay compatible with upstream Sonarr/Radarr/Prowlarr JSON. Read `docs/discovery/01`–`03` and the matching upstream controller on GitHub before changing a response, then update the discovery note.
 - Keep search in-process. Do not add HTTP sync from a Prowlarr module into Sonarr or Radarr modules.

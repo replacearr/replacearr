@@ -36,6 +36,10 @@ RUN go mod download
 COPY web/package*.json ./web/
 RUN cd web && npm ci
 
+# Pinned gitleaks for the pre-commit hook (.githooks/pre-commit). Dev image only.
+COPY scripts/install-gitleaks.sh /tmp/install-gitleaks.sh
+RUN /tmp/install-gitleaks.sh && rm /tmp/install-gitleaks.sh
+
 # Copy remaining project files (overlaid by bind mount in docker-compose.yml)
 COPY . .
 

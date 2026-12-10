@@ -316,6 +316,7 @@ The development container runs [Air](https://github.com/air-verse/air) for the G
 - Compile errors print in `docker compose logs -f replacearr`; Air keeps watching, so fixing the error triggers another build automatically.
 - Frontend edits still use Vite HMR on `:5173` (no container restart).
 - Production images (`docker/Dockerfile`) do **not** install Air.
+- The dev image installs [gitleaks](https://github.com/gitleaks/gitleaks). `make start` points this clone at `.githooks`, so commits are scanned before they are created. On the host without the container, run `make hooks` and `scripts/install-gitleaks.sh`. `make secrets` scans existing history. CI runs the same scan.
 
 **File watching / bind-mount troubleshooting**
 
@@ -340,6 +341,8 @@ The development container runs [Air](https://github.com/air-verse/air) for the G
 | `make test-web` | Run TypeScript verification (`npm run typecheck`) in `web/` |
 | `make start` | Start containerized local dev with Air live reload + Vite (`docker-compose.yml`) |
 | `make stop` | Stop the local containerized stack (keeps `./config` and `./data`) |
+| `make hooks` | Enable the gitleaks pre-commit hook for this clone |
+| `make secrets` | Scan git history for committed secrets |
 | `make build-docker` | Build the public production multi-stage Docker image (`docker/Dockerfile`) |
 | `make clean` | Clean build artifacts, embedded dist files, and temporary dev config |
 | `make clean-all` | Deep clean including `web/node_modules` |

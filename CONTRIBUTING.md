@@ -20,7 +20,7 @@ Security vulnerabilities are not handled in public issues. Follow [SECURITY.md](
 - Go code is formatted with `gofmt`. The language is memory-safe; CI runs `go vet ./...` and `go test -race ./...`. Fix vet findings and race failures before requesting review.
 - TypeScript in `web/` typechecks with `strict` mode. Run `npm run typecheck` in `web/`.
 - New or changed behavior needs an automated test in a neighboring `_test.go` file, or a frontend typecheck when the change is types-only. Major new functionality is not merged without tests. This is the project test policy, and recent work follows it (for example the auth, native API, and download-client test suites).
-- Do not commit secrets, `.env` files, `./config/`, or database files. Passwords are bcrypt hashes. API keys stored by the server are SHA-256 of high-entropy random values, not the raw key.
+- Do not commit secrets, `.env` files, `./config/`, or database files. Passwords are bcrypt hashes. API keys stored by the server are SHA-256 of high-entropy random values, not the raw key. `make hooks` enables a gitleaks pre-commit hook (`.githooks/pre-commit`); `make start` enables the same hook in the dev container. CI runs `gitleaks detect` on full history. Bypass the hook for one commit with `git commit --no-verify`.
 - Match the surrounding style. Backend notes live in `.cursor/rules/`; the public plugin API is `pkg/pluginsdk` only.
 - User-facing text and review discussion are in English.
 

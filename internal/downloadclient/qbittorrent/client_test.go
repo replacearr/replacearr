@@ -213,3 +213,222 @@ func TestAddFile(t *testing.T) {
 		t.Fatalf("got file=%q category=%q rename=%q", gotFile, gotCategory, gotRename)
 	}
 }
+
+func TestNewFromDownloadClientInvalidURL(t *testing.T) {
+	cli := NewFromDownloadClient(domain.DownloadClient{BaseURL: "://bad"})
+	if cli.baseURL != "http://127.0.0.1:8080" {
+		t.Fatalf("baseURL=%q", cli.baseURL)
+	}
+}
+
+func TestLoginSucceededExtra(t *testing.T) {
+	withCookie := httptest.NewRecorder()
+	http.SetCookie(withCookie, &http.Cookie{Name: "SID", Value: "xyz"})
+	withCookie.WriteHeader(http.StatusOK)
+	if !loginSucceeded(withCookie.Result(), []byte("")) {
+		t.Fatal("expected SID cookie to succeed")
+	}
+
+	fails := httptest.NewRecorder()
+	fails.WriteHeader(http.StatusOK)
+	if loginSucceeded(fails.Result(), []byte("Fails.")) {
+		t.Fatal("expected Fails. without SID cookie to fail")
+	}
+}
+
+func TestIsCompletedAndSeedingComplete(t *testing.T) {
+	for _, st := range []string{"uploading", "stalledUP", "pausedUP", "queuedUP", "forcedUP", "checkingUP", "stoppedUP"} {
+		if !IsCompleted(st, 0.5) {
+			t.Errorf("IsCompleted(%q, 0.5) = false, want true", st)
+		}
+	}
+	if !IsCompleted("downloading", 0.999) {
+		t.Error("expected progress 0.999 to be completed")
+	}
+	if IsCompleted("downloading", 0.5) {
+		t.Error("expected downloading 0.5 not completed")
+	}
+	if IsSeedingComplete("downloading", 0.5) {
+		t.Error("expected incomplete torrent not seeding complete")
+	}
+	if !IsSeedingComplete("pausedUP", 1.0) || !IsSeedingComplete("stoppedUP", 1.0) {
+		t.Error("expected pausedUP/stoppedUP to be seeding complete")
+	}
+	if IsSeedingComplete("stalledUP", 1.0) {
+		t.Error("expected stalledUP not seeding complete")
+	}
+}
+
+func TestExtractHashFromMagnet(t *testing.T) {
+	cases := []struct {
+		in   string
+		want string
+	}{
+		{"http://example.com/a.torrent", ""},
+		{"magnet:%ZZ", ""},
+		{"magnet:?xt=urn:btih:ABCDEF0123456789ABCDEF0123456789ABCDEF01&dn=foo", "ABCDEF0123456789ABCDEF0123456789ABCDEF01"},
+		{"magnet:?xt=urn:sha1:12345", ""},
+		{"magnet:?dn=foo&extra=btih:0123456789abcdef&bar=1", "0123456789abcdef"},
+		{"magnet:?dn=foo&extra=btih:0123456789abcdef/trailing", "0123456789abcdef"},
+		{"magnet:?dn=foo&extra=btih:0123456789abcdef0123456789abcdef01234567extra", "0123456789abcdef0123456789abcdef01234567"},
+		{"magnet:?dn=foo&extra=btih:short", "short"},
+		{"magnet:?dn=nohash", ""},
+	}
+	for _, tc := range cases {
+		if got := extractHashFromMagnet(tc.in); got != tc.want {
+			t.Errorf("extractHashFromMagnet(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+func TestAddAddFileListRemoveEdgeCases(t *testing.T) {
+	ctx := context.Background()
+
+	// Empty file rejected immediately without network call.
+	cli := NewFromDownloadClient(domain.DownloadClient{BaseURL: "http://127.0.0.1:1"})
+	if _, err := cli.AddFile(ctx, "T", "f.torrent", nil); err == nil {
+		t.Fatal("expected empty torrent file error")
+	}
+	// Empty hash Remove is a no-op.
+	if err := cli.Remove(ctx, "   ", true); err != nil {
+		t.Fatalf("empty Remove: %v", err)
+	}
+
+	// Transport error on login propagates to Add, AddFile, List, Remove.
+	closedSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	closedSrv.Close()
+	broken := NewFromDownloadClient(domain.DownloadClient{BaseURL: closedSrv.URL})
+	broken.http = closedSrv.Client()
+	if _, err := broken.Add(ctx, "T", "http://example.com/a.torrent", "torrent"); err == nil {
+		t.Fatal("expected Add login error")
+	}
+	if _, err := broken.AddFile(ctx, "T", "", []byte("data")); err == nil {
+		t.Fatal("expected AddFile login error")
+	}
+	if _, err := broken.List(ctx); err == nil {
+		t.Fatal("expected List login error")
+	}
+	if err := broken.Remove(ctx, "abc", true); err == nil {
+		t.Fatal("expected Remove login error")
+	}
+
+	// Server returning 500 on add, delete, and 403 -> re-login -> 200 on list.
+	listCalls := 0
+	var gotDeleteFiles string
+	var addStatus = http.StatusInternalServerError
+	var listMode = "403thenOK"
+	var deleteStatus = http.StatusInternalServerError
+	var loginOK = true
+
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v2/auth/login":
+			if !loginOK {
+				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
+			_, _ = w.Write([]byte("Ok."))
+		case "/api/v2/torrents/add":
+			w.WriteHeader(addStatus)
+			if addStatus >= 400 {
+				_, _ = w.Write([]byte("add err"))
+			}
+		case "/api/v2/torrents/info":
+			listCalls++
+			switch listMode {
+			case "403thenOK":
+				if listCalls == 1 {
+					w.WriteHeader(http.StatusForbidden)
+					return
+				}
+				_ = json.NewEncoder(w).Encode([]map[string]any{
+					{"hash": "1111", "name": "Other"},
+				})
+			case "403reloginFail":
+				loginOK = false
+				w.WriteHeader(http.StatusForbidden)
+			case "500":
+				w.WriteHeader(http.StatusInternalServerError)
+				_, _ = w.Write([]byte("boom"))
+			case "badjson":
+				_, _ = w.Write([]byte("{not-json"))
+			case "empty":
+				_, _ = w.Write([]byte("[]"))
+			}
+		case "/api/v2/torrents/delete":
+			_ = r.ParseForm()
+			gotDeleteFiles = r.Form.Get("deleteFiles")
+			w.WriteHeader(deleteStatus)
+			if deleteStatus >= 400 {
+				_, _ = w.Write([]byte("del err"))
+			}
+		}
+	}))
+	defer ts.Close()
+
+	c := NewFromDownloadClient(domain.DownloadClient{BaseURL: ts.URL, Username: "u", Password: "p", Category: "tv"})
+	c.http = ts.Client()
+
+	// Add HTTP 500
+	if _, err := c.Add(ctx, "T", "http://example.com/a.torrent", "torrent"); err == nil {
+		t.Fatal("expected Add 500 error")
+	}
+	// AddFile HTTP 500 (also exercises empty filename default -> manual.torrent)
+	if _, err := c.AddFile(ctx, "T", "", []byte("data")); err == nil {
+		t.Fatal("expected AddFile 500 error")
+	}
+	// Remove HTTP 500 with deleteFiles=true
+	if err := c.Remove(ctx, "1111", true); err == nil {
+		t.Fatal("expected Remove 500 error")
+	}
+	if gotDeleteFiles != "true" {
+		t.Fatalf("gotDeleteFiles = %q, want true", gotDeleteFiles)
+	}
+	// Remove success with deleteFiles=true
+	deleteStatus = http.StatusOK
+	if err := c.Remove(ctx, "1111", true); err != nil {
+		t.Fatalf("Remove: %v", err)
+	}
+
+	// List 403 triggers re-login and succeeds on retry
+	items, err := c.List(ctx)
+	if err != nil || len(items) != 1 || items[0].Hash != "1111" {
+		t.Fatalf("List 403 retry: err=%v items=%#v", err, items)
+	}
+
+	// Non-magnet Add -> resolveAddedHash falls back to items[0].Hash when title doesn't match
+	addStatus = http.StatusOK
+	hash, err := c.Add(ctx, "NoMatch", "http://example.com/a.torrent", "torrent")
+	if err != nil || hash != "1111" {
+		t.Fatalf("Add non-magnet fallback: hash=%q err=%v", hash, err)
+	}
+
+	// resolveAddedHash when List returns empty -> "pending"
+	listMode = "empty"
+	hash, err = c.Add(ctx, "NoMatch", "http://example.com/a.torrent", "torrent")
+	if err != nil || hash != "pending" {
+		t.Fatalf("Add empty list: hash=%q err=%v", hash, err)
+	}
+
+	// List 500 -> error; also resolveAddedHash returns "pending" on List error
+	listMode = "500"
+	if _, err := c.List(ctx); err == nil {
+		t.Fatal("expected List 500 error")
+	}
+	hash, err = c.Add(ctx, "NoMatch", "http://example.com/a.torrent", "torrent")
+	if err != nil || hash != "pending" {
+		t.Fatalf("Add list error fallback: hash=%q err=%v", hash, err)
+	}
+
+	// List invalid JSON -> error
+	listMode = "badjson"
+	if _, err := c.List(ctx); err == nil {
+		t.Fatal("expected List badjson error")
+	}
+
+	// List 403 with failing re-login -> error
+	listMode = "403reloginFail"
+	if _, err := c.List(ctx); err == nil {
+		t.Fatal("expected List 403 re-login error")
+	}
+}

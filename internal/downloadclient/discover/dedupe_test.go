@@ -66,4 +66,16 @@ func TestHostPreferenceScore(t *testing.T) {
 	if hostPreferenceScore("nas.local") <= hostPreferenceScore("10.5.1.2") {
 		t.Fatal("hostname should beat raw IP")
 	}
+	if hostPreferenceScore("localhost") != 1 || hostPreferenceScore("127.0.0.1") != 1 {
+		t.Fatal("localhost / 127.0.0.1 should score 1")
+	}
+	if preferResult(
+		Result{BaseURL: "http://10.0.0.1:8080"},
+		Result{BaseURL: "http://10.0.0.2:8080"},
+	) {
+		t.Fatal("equal scores should return false")
+	}
+	if got := preferHostnameBaseURL("https://172.19.0.5:6789", map[string]string{"172.19.0.5": "nzbget"}); got != "https://nzbget:6789" {
+		t.Fatalf("expected https rewrite, got %q", got)
+	}
 }

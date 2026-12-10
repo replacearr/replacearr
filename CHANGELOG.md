@@ -2,14 +2,17 @@
 
 All notable changes to Replacearr are documented in this file.
 
-## [0.3.x] - 2026-xx-xx - main (unreleased)
+## [0.3.3] - 2026-12-09
 
 ### Added
 - Contributor guide, secure-use notes, and an HTTP interface reference for the OpenSSF Best Practices badge
+- Gitleaks secret scanning: `make hooks`, `make secrets`, the dev container pre-commit hook, and a CI history scan
+- Broader unit coverage across the API, auth, download clients, metadata, and plugins
 
 ### Changed
 - CI runs `go vet` before the race tests
 - Session cookies are marked `Secure` when the request is HTTPS
+- Dependency updates, including TypeScript 7, lucide-react 0.577, jsdom 31, Alpine 3.25, and current GitHub Actions
 
 ### Fixed
 - Startup no longer prints the master API key; the log line points at `api_key.txt`
