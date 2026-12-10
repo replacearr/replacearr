@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -17,10 +18,10 @@ import (
 	"github.com/replacearr/replacearr/internal/api/compat/readarr"
 	"github.com/replacearr/replacearr/internal/api/compat/sonarr"
 	"github.com/replacearr/replacearr/internal/api/native"
+	"github.com/replacearr/replacearr/internal/applog"
 	"github.com/replacearr/replacearr/internal/auth"
 	"github.com/replacearr/replacearr/internal/config"
 	"github.com/replacearr/replacearr/internal/db"
-	"github.com/replacearr/replacearr/internal/applog"
 	"github.com/replacearr/replacearr/internal/downloadmonitor"
 	"github.com/replacearr/replacearr/internal/pluginhost"
 	"github.com/replacearr/replacearr/internal/tasks"
@@ -137,7 +138,7 @@ func main() {
 		} else {
 			log.Printf("  -> Prowlarr v1 Compatibility   : disabled (plugin)")
 		}
-		log.Printf("  -> Master API Key              : %s", authSvc.GetMasterAPIKey())
+		log.Printf("  -> Master API Key              : stored in %s", filepath.Join(cfg.ConfigDir, "api_key.txt"))
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Fatalf("server error: %v", err)
 		}

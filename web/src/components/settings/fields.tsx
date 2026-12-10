@@ -98,10 +98,14 @@ export function NumberInput({
   value,
   onChange,
   disabled,
+  min,
+  max,
 }: {
   value: number;
   onChange: (value: number) => void;
   disabled?: boolean;
+  min?: number;
+  max?: number;
 }) {
   return (
     <input
@@ -109,6 +113,8 @@ export function NumberInput({
       className={inputClass}
       value={Number.isFinite(value) ? value : 0}
       disabled={disabled}
+      min={min}
+      max={max}
       onChange={(e) => {
         const next = Number(e.target.value);
         onChange(Number.isFinite(next) ? next : 0);

@@ -28,6 +28,13 @@ func TestGetAppConfigDefaults(t *testing.T) {
 	if cfg.Host.InstanceName != "Replacearr" {
 		t.Fatalf("instance name %q", cfg.Host.InstanceName)
 	}
+	bf := cfg.Security.BruteForce
+	if !bf.Login.Enabled || bf.Login.MaxAttempts != 3 || bf.Login.LockoutMinutes != 30 {
+		t.Fatalf("unexpected default login brute force config: %+v", bf.Login)
+	}
+	if !bf.API.Enabled || bf.API.MaxAttempts != 3 || bf.API.LockoutMinutes != 30 {
+		t.Fatalf("unexpected default api brute force config: %+v", bf.API)
+	}
 	var found7, found9 bool
 	for _, q := range cfg.QualityDefinitions {
 		if q.ID == 7 && q.Name == "WEBDL-1080p" {

@@ -72,6 +72,9 @@ func (s *Server) handlePutConfig(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
 	}
+	if s.authSvc != nil {
+		s.authSvc.SetBruteForceConfig(saved.Security.BruteForce)
+	}
 	writeJSON(w, http.StatusOK, s.presentConfig(saved))
 }
 

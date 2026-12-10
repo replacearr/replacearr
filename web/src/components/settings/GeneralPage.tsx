@@ -1,5 +1,13 @@
 import React, { useState } from 'react';
-import type { AppConfig, HostConfig, LoggingConfig, ProxyConfig, SecurityConfig } from '../../types';
+import type {
+  AppConfig,
+  BruteForceConfig,
+  BruteForceRule,
+  HostConfig,
+  LoggingConfig,
+  ProxyConfig,
+  SecurityConfig,
+} from '../../types';
 import { api } from '../../api';
 import {
   Checkbox,
@@ -17,6 +25,10 @@ import {
 import { useConfirm } from '../modals/ConfirmModal';
 
 const LOCKED_HELP = 'Set by an environment variable and applied at startup.';
+const DEFAULT_BRUTE_FORCE: BruteForceConfig = {
+  login: { enabled: true, maxAttempts: 3, lockoutMinutes: 30 },
+  api: { enabled: true, maxAttempts: 3, lockoutMinutes: 30 },
+};
 
 interface GeneralPageProps {
   config: AppConfig;
@@ -39,12 +51,34 @@ export const GeneralPage: React.FC<GeneralPageProps> = ({
     onDirtyChange
   );
   const [regenerating, setRegenerating] = useState(false);
+  const [clearingLockouts, setClearingLockouts] = useState(false);
+
+  const bruteForce = draft.security.bruteForce ?? DEFAULT_BRUTE_FORCE;
 
   const patchHost = <K extends keyof HostConfig>(key: K, value: HostConfig[K]) => {
     setDraft((current) => ({ ...current, host: { ...current.host, [key]: value } }));
   };
   const patchSecurity = <K extends keyof SecurityConfig>(key: K, value: SecurityConfig[K]) => {
     setDraft((current) => ({ ...current, security: { ...current.security, [key]: value } }));
+  };
+  const patchBruteForce = <K extends keyof BruteForceRule>(
+    target: keyof BruteForceConfig,
+    key: K,
+    value: BruteForceRule[K]
+  ) => {
+    setDraft((current) => {
+      const bf = current.security.bruteForce ?? DEFAULT_BRUTE_FORCE;
+      return {
+        ...current,
+        security: {
+          ...current.security,
+          bruteForce: {
+            ...bf,
+            [target]: { ...bf[target], [key]: value },
+          },
+        },
+      };
+    });
   };
   const patchProxy = <K extends keyof ProxyConfig>(key: K, value: ProxyConfig[K]) => {
     setDraft((current) => ({ ...current, proxy: { ...current.proxy, [key]: value } }));
@@ -93,6 +127,18 @@ export const GeneralPage: React.FC<GeneralPageProps> = ({
       onNotify(errorText(err, 'Failed to regenerate API key'), true);
     } finally {
       setRegenerating(false);
+    }
+  };
+
+  const handleClearLockouts = async () => {
+    setClearingLockouts(true);
+    try {
+      await api.clearAuthLockouts();
+      onNotify('Active brute force lockouts cleared.');
+    } catch (err) {
+      onNotify(errorText(err, 'Failed to clear lockouts'), true);
+    } finally {
+      setClearingLockouts(false);
     }
   };
 
@@ -190,6 +236,87 @@ export const GeneralPage: React.FC<GeneralPageProps> = ({
               {regenerating ? 'Regenerating...' : 'Regenerate'}
             </button>
           </div>
+        </FieldRow>
+        <FieldRow
+          label="Login Brute Force Protection"
+          helpText="Lock out an IP address after repeated failed user login attempts."
+        >
+          <Checkbox
+            checked={bruteForce.login.enabled}
+            label="Enabled"
+            onChange={(value) => patchBruteForce('login', 'enabled', value)}
+          />
+        </FieldRow>
+        <FieldRow
+          label="Login Max Attempts"
+          helpText="Failed login attempts before lockout (default: 3)."
+        >
+          <NumberInput
+            value={bruteForce.login.maxAttempts}
+            min={1}
+            max={1000}
+            disabled={!bruteForce.login.enabled}
+            onChange={(value) => patchBruteForce('login', 'maxAttempts', value)}
+          />
+        </FieldRow>
+        <FieldRow
+          label="Login Lockout Duration (Minutes)"
+          helpText="Minutes to lock out an IP after exceeding login attempts (default: 30)."
+        >
+          <NumberInput
+            value={bruteForce.login.lockoutMinutes}
+            min={1}
+            max={10080}
+            disabled={!bruteForce.login.enabled}
+            onChange={(value) => patchBruteForce('login', 'lockoutMinutes', value)}
+          />
+        </FieldRow>
+        <FieldRow
+          label="API Brute Force Protection"
+          helpText="Lock out an IP address after repeated failed API key or token authentication attempts."
+        >
+          <Checkbox
+            checked={bruteForce.api.enabled}
+            label="Enabled"
+            onChange={(value) => patchBruteForce('api', 'enabled', value)}
+          />
+        </FieldRow>
+        <FieldRow
+          label="API Max Attempts"
+          helpText="Failed API authentication attempts before lockout (default: 3)."
+        >
+          <NumberInput
+            value={bruteForce.api.maxAttempts}
+            min={1}
+            max={1000}
+            disabled={!bruteForce.api.enabled}
+            onChange={(value) => patchBruteForce('api', 'maxAttempts', value)}
+          />
+        </FieldRow>
+        <FieldRow
+          label="API Lockout Duration (Minutes)"
+          helpText="Minutes to lock out an IP after exceeding API attempts (default: 30)."
+        >
+          <NumberInput
+            value={bruteForce.api.lockoutMinutes}
+            min={1}
+            max={10080}
+            disabled={!bruteForce.api.enabled}
+            onChange={(value) => patchBruteForce('api', 'lockoutMinutes', value)}
+          />
+        </FieldRow>
+        <FieldRow
+          label="Active Lockouts"
+          helpText="Immediately unlock any IP addresses currently blocked by brute force rules."
+        >
+          <button
+            type="button"
+            onClick={() => void handleClearLockouts()}
+            disabled={clearingLockouts}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-xs text-slate-300 disabled:opacity-40"
+          >
+            {clearingLockouts ? 'Clearing...' : 'Clear Active Lockouts'}
+          </button>
         </FieldRow>
       </Section>
 
