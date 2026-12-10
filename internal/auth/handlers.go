@@ -2,10 +2,12 @@ package auth
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
 
+	"github.com/replacearr/replacearr/internal/applog"
 	"github.com/replacearr/replacearr/internal/domain"
 )
 
@@ -16,6 +18,7 @@ func (s *Service) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/auth/sessions", s.RequirePermission("", s.handleListSessions))
 	mux.HandleFunc("DELETE /api/v1/auth/sessions/{id}", s.RequirePermission("", s.handleRevokeSession))
 	mux.HandleFunc("POST /api/v1/auth/sessions/revoke-others", s.RequirePermission("", s.handleRevokeOtherSessions))
+	mux.HandleFunc("POST /api/v1/auth/lockouts/clear", s.RequirePermission(domain.PermSystemManage, s.handleClearLockouts))
 
 	mux.HandleFunc("GET /api/v1/users", s.RequirePermission(domain.PermUsersRead, s.handleListUsers))
 	mux.HandleFunc("POST /api/v1/users", s.RequirePermission(domain.PermUsersManage, s.handleCreateUser))
@@ -34,6 +37,12 @@ func (s *Service) RegisterRoutes(mux *http.ServeMux) {
 }
 
 func (s *Service) handleLogin(w http.ResponseWriter, r *http.Request) {
+	ip := clientIP(r)
+	if allowed, retryAfter := s.checkBruteForce(bucketLogin, ip); !allowed {
+		writeRateLimited(w, "login", retryAfter)
+		return
+	}
+
 	var req struct {
 		Username   string `json:"username"`
 		Password   string `json:"password"`
@@ -47,12 +56,17 @@ func (s *Service) handleLogin(w http.ResponseWriter, r *http.Request) {
 	user, token, _, err := s.Authenticate(req.Username, req.Password, LoginOptions{
 		RememberMe: req.RememberMe,
 		UserAgent:  r.UserAgent(),
-		IPAddress:  clientIP(r),
+		IPAddress:  ip,
 	})
 	if err != nil {
+		if locked, retryAfter := s.recordBruteForceFailure(bucketLogin, ip); locked {
+			applog.Warn("auth", fmt.Sprintf("login brute force lockout triggered for %s (%s)", normalizeIPKey(ip), formatRetryDuration(retryAfter)))
+		}
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": err.Error()})
 		return
 	}
+
+	s.resetBruteForce(bucketLogin, ip)
 
 	// Session cookies (MaxAge 0) die with the browser; remember-me lasts 30 days.
 	maxAge := 0
@@ -60,14 +74,7 @@ func (s *Service) handleLogin(w http.ResponseWriter, r *http.Request) {
 		maxAge = int(RememberTokenTTL.Seconds())
 	}
 
-	http.SetCookie(w, &http.Cookie{
-		Name:     "replacearr_token",
-		Value:    token,
-		Path:     "/",
-		HttpOnly: true,
-		SameSite: http.SameSiteLaxMode,
-		MaxAge:   maxAge,
-	})
+	http.SetCookie(w, sessionCookie(r, token, maxAge))
 
 	masterKey := ""
 	if user.RoleName == "admin" || s.HasPermission(user, nil, domain.PermAdminAll) {
@@ -88,14 +95,7 @@ func (s *Service) handleLogout(w http.ResponseWriter, r *http.Request) {
 			_ = s.RevokeSession(sid)
 		}
 	}
-	http.SetCookie(w, &http.Cookie{
-		Name:     "replacearr_token",
-		Value:    "",
-		Path:     "/",
-		HttpOnly: true,
-		SameSite: http.SameSiteLaxMode,
-		MaxAge:   -1,
-	})
+	http.SetCookie(w, sessionCookie(r, "", -1))
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
@@ -147,14 +147,7 @@ func (s *Service) handleRevokeSession(w http.ResponseWriter, r *http.Request) {
 	current := SessionFromContext(r.Context())
 	killedCurrent := current != nil && current.ID == id
 	if killedCurrent {
-		http.SetCookie(w, &http.Cookie{
-			Name:     "replacearr_token",
-			Value:    "",
-			Path:     "/",
-			HttpOnly: true,
-			SameSite: http.SameSiteLaxMode,
-			MaxAge:   -1,
-		})
+		http.SetCookie(w, sessionCookie(r, "", -1))
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"status":         "revoked",
@@ -465,6 +458,38 @@ func (s *Service) handleDeleteAPIKey(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"status": "deleted", "id": id})
 }
 
+func (s *Service) handleClearLockouts(w http.ResponseWriter, _ *http.Request) {
+	s.ClearBruteForceLockouts()
+	applog.Info("auth", "active brute force lockouts cleared")
+	writeJSON(w, http.StatusOK, map[string]string{"status": "cleared"})
+}
+
 func (s *Service) handleListPermissions(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, domain.AllPermissions)
+}
+
+func sessionCookie(r *http.Request, value string, maxAge int) *http.Cookie {
+	return &http.Cookie{
+		Name:     "replacearr_token",
+		Value:    value,
+		Path:     "/",
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+		Secure:   requestIsHTTPS(r),
+		MaxAge:   maxAge,
+	}
+}
+
+func requestIsHTTPS(r *http.Request) bool {
+	if r != nil && r.TLS != nil {
+		return true
+	}
+	if r == nil {
+		return false
+	}
+	proto := r.Header.Get("X-Forwarded-Proto")
+	if i := strings.Index(proto, ","); i >= 0 {
+		proto = proto[:i]
+	}
+	return strings.EqualFold(strings.TrimSpace(proto), "https")
 }

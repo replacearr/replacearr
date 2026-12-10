@@ -5,13 +5,14 @@ All notable changes to Replacearr are documented in this file.
 ## [0.3.x] - 2026-xx-xx - main (unreleased)
 
 ### Added
-- Nothing
+- Contributor guide, secure-use notes, and an HTTP interface reference for the OpenSSF Best Practices badge
 
 ### Changed
-- Nothing
+- CI runs `go vet` before the race tests
+- Session cookies are marked `Secure` when the request is HTTPS
 
 ### Fixed
-- Nothing
+- Startup no longer prints the master API key; the log line points at `api_key.txt`
 
 ## [0.3.2] - 2026-11-08 - 7c41ce1
 

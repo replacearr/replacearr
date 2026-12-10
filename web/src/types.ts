@@ -977,11 +977,23 @@ export interface HostConfig {
   pendingRestart: boolean;
 }
 
+export interface BruteForceRule {
+  enabled: boolean;
+  maxAttempts: number;
+  lockoutMinutes: number;
+}
+
+export interface BruteForceConfig {
+  login: BruteForceRule;
+  api: BruteForceRule;
+}
+
 export interface SecurityConfig {
   authenticationMethod: string;
   authenticationRequired: string;
   certificateValidation: string;
   apiKey: string;
+  bruteForce: BruteForceConfig;
 }
 
 export interface ProxyConfig {

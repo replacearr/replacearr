@@ -3,10 +3,13 @@ package auth
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"strings"
 
+	"github.com/replacearr/replacearr/internal/applog"
 	"github.com/replacearr/replacearr/internal/domain"
 )
 
@@ -44,50 +47,77 @@ func SessionFromContext(ctx context.Context) *domain.AuthSession {
 
 func (s *Service) Middleware(requiredScope string, requiredPerm string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ip := clientIP(r)
+		if allowed, retryAfter := s.checkBruteForce(bucketAPI, ip); !allowed {
+			writeRateLimited(w, "api", retryAfter)
+			return
+		}
+
 		var (
-			user    *domain.User
-			apiKey  *domain.APIKey
-			session *domain.AuthSession
+			user                *domain.User
+			apiKey              *domain.APIKey
+			session             *domain.AuthSession
+			presentedCredential bool
+			authErr             error
 		)
 
 		// 1. X-Api-Key header
 		if hdrKey := strings.TrimSpace(r.Header.Get("X-Api-Key")); hdrKey != "" {
+			presentedCredential = true
 			if k, u, err := s.ValidateAPIKey(hdrKey, requiredScope); err == nil {
 				apiKey = k
 				user = u
+			} else {
+				authErr = err
 			}
 		} else if qKey := extractQueryAPIKey(r); qKey != "" {
 			// 2. ?apikey= or ?apiKey= query parameter
+			presentedCredential = true
 			if k, u, err := s.ValidateAPIKey(qKey, requiredScope); err == nil {
 				apiKey = k
 				user = u
+			} else {
+				authErr = err
 			}
 		} else if authHeader := strings.TrimSpace(r.Header.Get("Authorization")); strings.HasPrefix(strings.ToLower(authHeader), "bearer ") {
 			// 3. Authorization: Bearer <token> (try JWT first, then API key)
 			token := strings.TrimSpace(authHeader[7:])
 			if token != "" {
-				if u, sess, err := s.ValidateToken(token, clientIP(r)); err == nil {
+				presentedCredential = true
+				if u, sess, err := s.ValidateToken(token, ip); err == nil {
 					user = u
 					session = sess
 				} else if k, u, err := s.ValidateAPIKey(token, requiredScope); err == nil {
 					apiKey = k
 					user = u
+				} else {
+					authErr = err
 				}
 			}
 		} else if cookie, err := r.Cookie("replacearr_token"); err == nil && strings.TrimSpace(cookie.Value) != "" {
 			// 4. replacearr_token cookie
-			if u, sess, err := s.ValidateToken(cookie.Value, clientIP(r)); err == nil {
+			presentedCredential = true
+			if u, sess, err := s.ValidateToken(cookie.Value, ip); err == nil {
 				user = u
 				session = sess
+			} else {
+				authErr = err
 			}
 		}
 
 		if user == nil {
+			if presentedCredential && !errors.Is(authErr, ErrScopeMismatch) {
+				if locked, retryAfter := s.recordBruteForceFailure(bucketAPI, ip); locked {
+					applog.Warn("auth", fmt.Sprintf("api brute force lockout triggered for %s (%s)", normalizeIPKey(ip), formatRetryDuration(retryAfter)))
+				}
+			}
 			writeJSON(w, http.StatusUnauthorized, map[string]string{
 				"error": "unauthorized",
 			})
 			return
 		}
+
+		s.resetBruteForce(bucketAPI, ip)
 
 		if requiredPerm != "" && !s.HasPermission(user, apiKey, requiredPerm) {
 			writeJSON(w, http.StatusForbidden, map[string]string{

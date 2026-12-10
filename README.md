@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/replacearr/replacearr/actions/workflows/ci.yml/badge.svg)](https://github.com/replacearr/replacearr/actions/workflows/ci.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/replacearr/replacearr/badge)](https://scorecard.dev/viewer/?uri=github.com/replacearr/replacearr)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17934/badge)](https://www.bestpractices.dev/projects/17934)
 [![Release](https://img.shields.io/github/v/release/replacearr/replacearr?label=release)](https://github.com/replacearr/replacearr/releases/latest)
 [![Docker Image](https://img.shields.io/docker/v/ldrrp/replacearr?label=docker&logo=docker&color=2496ED)](https://hub.docker.com/r/ldrrp/replacearr)
 [![Go](https://img.shields.io/github/go-mod/go-version/replacearr/replacearr)](https://github.com/replacearr/replacearr/blob/main/go.mod)
@@ -269,6 +270,22 @@ SQLite lives at `$REPLACEARR_CONFIG_DIR/replacearr.db`, plugins at `$REPLACEARR_
 
 ---
 
+## Using Replacearr securely
+
+Replacearr stores passwords with bcrypt, API keys as SHA-256 of high-entropy random values, and session tokens as HMAC-SHA256 JWTs. The web UI sends `Authorization: Bearer`. The session cookie is `HttpOnly` and `SameSite=Lax`, and is marked `Secure` when the request arrives over HTTPS (`X-Forwarded-Proto: https` or TLS).
+
+Do this on any install that is not a throwaway local demo:
+
+1. Change the seeded admin password on first login. The default `REPLACEARR_ADMIN_PASS` (`replacearr`) is only for first boot.
+2. Put a TLS reverse proxy in front of port 8989 before exposing the service beyond localhost. Replacearr itself speaks HTTP.
+3. Keep `$REPLACEARR_CONFIG_DIR` private (`0700` is appropriate). It holds `replacearr.db`, `api_key.txt`, and `jwt_secret.key`. Startup logs the key file path and does not print the key.
+4. Create scoped API keys for external apps instead of sharing the master key. Treat `X-Api-Key` values like passwords.
+5. Report vulnerabilities privately. See [SECURITY.md](SECURITY.md).
+
+Interface reference: [docs/interface.md](docs/interface.md). Contribution process: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+---
+
 ## Development & Makefile Commands
 
 ### Prerequisites
@@ -331,4 +348,4 @@ The development container runs [Air](https://github.com/air-verse/air) for the G
 
 ## License
 
-MIT
+MIT. See [LICENSE](LICENSE). Security reports: [SECURITY.md](SECURITY.md).
