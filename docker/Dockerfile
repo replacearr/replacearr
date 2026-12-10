@@ -8,11 +8,11 @@
 # ------------------------------------------------------------------------------
 # Stage 1: Web UI Builder
 # ------------------------------------------------------------------------------
-FROM node:24-alpine AS web-builder
+FROM node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS web-builder
 
 WORKDIR /app/web
 COPY web/package*.json ./
-RUN npm install
+RUN npm ci
 
 COPY web/ ./
 RUN npm run build
@@ -20,7 +20,7 @@ RUN npm run build
 # ------------------------------------------------------------------------------
 # Stage 2: Go Binary & Plugin Builder
 # ------------------------------------------------------------------------------
-FROM golang:1.27-alpine AS go-builder
+FROM golang:1.27-alpine@sha256:cf2fc05a29c7c40e7e14c6528ed5ca016d2b82daa1104c8004d9679589c7ed4d AS go-builder
 
 # Optional overrides; when empty, the root VERSION file is used.
 ARG VERSION=
@@ -56,7 +56,7 @@ RUN mkdir -p /out/plugins && \
 # ------------------------------------------------------------------------------
 # Stage 3: Production Runtime
 # ------------------------------------------------------------------------------
-FROM alpine:3.20 AS runtime
+FROM alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc AS runtime
 
 LABEL org.opencontainers.image.title="Replacearr" \
       org.opencontainers.image.description="Unified Sonarr, Radarr, and Prowlarr replacement with RBAC and Go Plugin SDK" \

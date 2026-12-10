@@ -5,13 +5,13 @@ import { useLazySlice } from './useLazySlice';
 
 describe('useLazySlice', () => {
   let observeCallback: IntersectionObserverCallback | null = null;
-  let disconnectSpy: ReturnType<typeof vi.fn>;
-  let observeSpy: ReturnType<typeof vi.fn>;
+  let disconnectSpy: ReturnType<typeof vi.fn<() => void>>;
+  let observeSpy: ReturnType<typeof vi.fn<(target: Element) => void>>;
 
   beforeEach(() => {
     observeCallback = null;
-    disconnectSpy = vi.fn();
-    observeSpy = vi.fn();
+    disconnectSpy = vi.fn<() => void>();
+    observeSpy = vi.fn<(target: Element) => void>();
 
     class MockIntersectionObserver implements IntersectionObserver {
       readonly root = null;
@@ -21,7 +21,7 @@ describe('useLazySlice', () => {
         observeCallback = cb;
       }
       observe = observeSpy;
-      unobserve = vi.fn();
+      unobserve = vi.fn<(target: Element) => void>();
       disconnect = disconnectSpy;
       takeRecords = () => [];
     }

@@ -3,7 +3,7 @@
 # Go + Node image for local containerized development (docker-compose.yml).
 # Production image: docker/Dockerfile
 # ==============================================================================
-FROM golang:1.27-alpine
+FROM golang:1.27-alpine@sha256:cf2fc05a29c7c40e7e14c6528ed5ca016d2b82daa1104c8004d9679589c7ed4d
 
 # Pin Air for reproducible live-reload builds (dev-only; not in production).
 ARG AIR_VERSION=v1.67.4
@@ -34,7 +34,7 @@ RUN go mod download
 
 # Cache frontend npm dependencies when present
 COPY web/package*.json ./web/
-RUN cd web && npm install
+RUN cd web && npm ci
 
 # Copy remaining project files (overlaid by bind mount in docker-compose.yml)
 COPY . .

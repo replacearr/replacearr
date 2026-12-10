@@ -29,3 +29,13 @@ func TestGuessNameForFile(t *testing.T) {
 		t.Fatalf("flat guess %+v", p)
 	}
 }
+
+func FuzzParseMediaName(f *testing.F) {
+	f.Add("Dune Part Two (2024) {tmdb-693134}")
+	f.Add("The.Matrix.1999.1080p.BluRay.x264")
+	f.Add("Arrival (2016) {imdb-tt2543164}")
+	f.Add("")
+	f.Fuzz(func(t *testing.T, input string) {
+		_ = parseMediaName(input)
+	})
+}

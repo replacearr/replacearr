@@ -37,7 +37,7 @@ fi
 
 if [ ! -x "${WEB_DIR}/node_modules/.bin/vite" ]; then
 	echo "==> Installing frontend dependencies..."
-	(cd "${WEB_DIR}" && npm install)
+	(cd "${WEB_DIR}" && npm ci)
 fi
 
 echo "==> Building plugins..."
