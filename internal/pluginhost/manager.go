@@ -1169,8 +1169,15 @@ func (p *pluginProcess) startLocked() error {
 	if p.cmd != nil && p.stdin != nil && p.stdout != nil {
 		select {
 		case <-p.waitCh:
-			// Process exited; clean up before restarting
-			p.cleanupLocked()
+			// Process already exited and this receive consumed waitCh.
+			// cleanupLocked would wait on that channel again and block.
+			if p.stdin != nil {
+				_ = p.stdin.Close()
+				p.stdin = nil
+			}
+			p.cmd = nil
+			p.stdout = nil
+			p.waitCh = nil
 		default:
 			return nil
 		}

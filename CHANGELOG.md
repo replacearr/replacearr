@@ -16,6 +16,7 @@ All notable changes to Replacearr are documented in this file.
 
 ### Fixed
 - Startup no longer prints the master API key; the log line points at `api_key.txt`
+- Restarting an external plugin that had already exited no longer blocks forever on its exit channel
 
 ## [0.3.2] - 2026-11-08 - 7c41ce1
 
