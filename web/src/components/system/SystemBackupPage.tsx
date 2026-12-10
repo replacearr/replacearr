@@ -10,6 +10,7 @@ export interface SystemBackupPageProps {
   onSave: (next: AppConfig) => Promise<AppConfig>;
   onNotify: (msg: string, isError?: boolean) => void;
   appUi?: AppConfig['ui'] | null;
+  canManage?: boolean;
 }
 
 export const SystemBackupPage: React.FC<SystemBackupPageProps> = ({
@@ -17,6 +18,7 @@ export const SystemBackupPage: React.FC<SystemBackupPageProps> = ({
   onSave,
   onNotify,
   appUi,
+  canManage = true,
 }) => {
   const { confirm, dialog } = useConfirm();
   const [files, setFiles] = useState<BackupFile[]>([]);

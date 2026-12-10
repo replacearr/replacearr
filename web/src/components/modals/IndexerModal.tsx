@@ -182,8 +182,10 @@ export const IndexerModal: React.FC<IndexerModalProps> = ({
         const updated = await api.updateIndexer(form.id, payload);
         onNotify(`Updated indexer "${updated.name}"`);
       }
-      await onSaved();
       onClose();
+      void Promise.resolve(onSaved()).catch((err) => {
+        onNotify(errorText(err, 'Saved, but failed to refresh indexers'), true);
+      });
     } catch (err) {
       onNotify(errorText(err, 'Failed to save indexer'), true);
     } finally {

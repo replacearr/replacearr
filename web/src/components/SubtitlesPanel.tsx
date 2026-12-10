@@ -8,6 +8,7 @@ interface SubtitlesPanelProps {
   id: number;
   hasFile: boolean;
   compact?: boolean;
+  canWrite?: boolean;
   onNotify?: (msg: string, isError?: boolean) => void;
 }
 
@@ -16,6 +17,7 @@ export const SubtitlesPanel: React.FC<SubtitlesPanelProps> = ({
   id,
   hasFile,
   compact,
+  canWrite = true,
   onNotify,
 }) => {
   const [status, setStatus] = useState<SubtitlesStatus | null>(null);
@@ -108,15 +110,17 @@ export const SubtitlesPanel: React.FC<SubtitlesPanelProps> = ({
           Subtitles
         </div>
         <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => void ensure()}
-            disabled={ensuring || searching}
-            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-sky-500/15 text-sky-300 border border-sky-500/30 text-[11px] font-medium disabled:opacity-50"
-          >
-            {ensuring ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
-            Auto
-          </button>
+          {canWrite && (
+            <button
+              type="button"
+              onClick={() => void ensure()}
+              disabled={ensuring || searching}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-sky-500/15 text-sky-300 border border-sky-500/30 text-[11px] font-medium disabled:opacity-50"
+            >
+              {ensuring ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
+              Auto
+            </button>
+          )}
           <button
             type="button"
             onClick={() => void search()}
@@ -183,19 +187,21 @@ export const SubtitlesPanel: React.FC<SubtitlesPanelProps> = ({
                   {c.releaseName || 'Untitled release'}
                 </p>
               </div>
-              <button
-                type="button"
-                disabled={busyFileId === c.fileId}
-                onClick={() => void download(c)}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-600/20 text-emerald-300 border border-emerald-500/30 text-[11px] font-medium disabled:opacity-50"
-              >
-                {busyFileId === c.fileId ? (
-                  <Loader2 className="w-3 h-3 animate-spin" />
-                ) : (
-                  <Download className="w-3 h-3" />
-                )}
-                Get
-              </button>
+              {canWrite && (
+                <button
+                  type="button"
+                  disabled={busyFileId === c.fileId}
+                  onClick={() => void download(c)}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-600/20 text-emerald-300 border border-emerald-500/30 text-[11px] font-medium disabled:opacity-50"
+                >
+                  {busyFileId === c.fileId ? (
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                  ) : (
+                    <Download className="w-3 h-3" />
+                  )}
+                  Get
+                </button>
+              )}
             </div>
           ))}
         </div>

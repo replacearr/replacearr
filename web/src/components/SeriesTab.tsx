@@ -13,6 +13,8 @@ import { useRovingFocus } from '../htpc/useRovingFocus';
 import { ManualTorrentForm, type ManualTorrentTarget } from './ManualTorrentForm';
 import { SeriesDetailPanel } from './SeriesDetailPanel';
 import { useConfirm } from './modals/ConfirmModal';
+import { useLazySlice } from './media/useLazySlice';
+import { LazyLoadSentinel } from './media/LazyLoadSentinel';
 
 interface SeriesTabProps {
   series: Series[];
@@ -25,6 +27,10 @@ interface SeriesTabProps {
   openAddPanel?: boolean;
   openAddNonce?: number;
   onAddPanelOpened?: () => void;
+  canWrite?: boolean;
+  canDelete?: boolean;
+  canSearch?: boolean;
+  canGrab?: boolean;
 }
 
 export const SeriesTab: React.FC<SeriesTabProps> = ({
@@ -38,6 +44,10 @@ export const SeriesTab: React.FC<SeriesTabProps> = ({
   openAddPanel = false,
   openAddNonce = 0,
   onAddPanelOpened,
+  canWrite = true,
+  canDelete = true,
+  canSearch = true,
+  canGrab = true,
 }) => {
   const { confirm, dialog } = useConfirm();
   const tvRoots = rootFolders.filter((r) => r.mediaType === 'tv');
@@ -63,6 +73,8 @@ export const SeriesTab: React.FC<SeriesTabProps> = ({
       s.title.toLowerCase().includes(filterText.toLowerCase()) ||
       (s.network || '').toLowerCase().includes(filterText.toLowerCase())
   );
+  const lazySeries = useLazySlice(filteredSeries.length, filterText);
+  const visibleSeries = filteredSeries.slice(0, lazySeries.visibleCount);
 
   const openSeriesDetail = async (s: Series) => {
     setActiveSeries(s);
@@ -79,11 +91,11 @@ export const SeriesTab: React.FC<SeriesTabProps> = ({
   };
 
   const gridFocus = useRovingFocus({
-    itemCount: filteredSeries.length,
+    itemCount: visibleSeries.length,
     orientation: 'grid',
     columns: 3,
     onActivate: (index) => {
-      const s = filteredSeries[index];
+      const s = visibleSeries[index];
       if (s) void openSeriesDetail(s);
     },
   });
@@ -199,6 +211,10 @@ export const SeriesTab: React.FC<SeriesTabProps> = ({
           onSearchReleases={onSearchReleases}
           onManualTorrent={setManualTarget}
           onNotify={onNotify}
+          canWrite={canWrite}
+          canDelete={canDelete}
+          canSearch={canSearch}
+          canGrab={canGrab}
         />
         {manualTarget && (
           <ManualTorrentForm
@@ -358,13 +374,15 @@ export const SeriesTab: React.FC<SeriesTabProps> = ({
               className="w-full pl-9 pr-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
             />
           </div>
-          <button
-            onClick={startAddPanel}
-            className="inline-flex items-center justify-center gap-2 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-lg shadow-lg shadow-indigo-600/20 transition shrink-0"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Add Series</span>
-          </button>
+          {canWrite && (
+            <button
+              onClick={startAddPanel}
+              className="inline-flex items-center justify-center gap-2 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-lg shadow-lg shadow-indigo-600/20 transition shrink-0"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Add Series</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -375,38 +393,43 @@ export const SeriesTab: React.FC<SeriesTabProps> = ({
           <p className="text-xs text-slate-400 mt-1 mb-5">
             Look up a series by title or TVDB ID to start monitoring episodes.
           </p>
-          <button
-            onClick={startAddPanel}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-lg transition"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Lookup & Add Series</span>
-          </button>
+          {canWrite && (
+            <button
+              onClick={startAddPanel}
+              className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-lg transition"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Lookup & Add Series</span>
+            </button>
+          )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-          {filteredSeries.map((s, index) => {
-            const posterUrl = getPosterUrl(s);
-            return (
-              <div
-                key={s.id}
-                {...gridFocus.itemProps(index)}
-                role="button"
-                onClick={() => void openSeriesDetail(s)}
-                className="group bg-slate-900/90 border border-slate-800 hover:border-indigo-500/40 rounded-xl overflow-hidden flex flex-col justify-between transition shadow-lg outline-none cursor-pointer"
-              >
-                <div className="p-4 flex flex-row gap-3 sm:gap-4">
-                  <div className="w-20 h-28 sm:w-24 sm:h-36 rounded-lg bg-gradient-to-br from-indigo-900/60 via-slate-900 to-slate-950 border border-slate-800 shrink-0 overflow-hidden flex items-center justify-center relative">
-                    {posterUrl ? (
-                      <img
-                        src={posterUrl}
-                        alt={s.title}
-                        className="w-full h-full object-cover"
-                        onError={(e) => {
-                          (e.currentTarget as HTMLImageElement).style.display = 'none';
-                        }}
-                      />
-                    ) : (
+        <>
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+            {visibleSeries.map((s, index) => {
+              const posterUrl = getPosterUrl(s);
+              return (
+                <div
+                  key={s.id}
+                  {...gridFocus.itemProps(index)}
+                  role="button"
+                  onClick={() => void openSeriesDetail(s)}
+                  className="group bg-slate-900/90 border border-slate-800 hover:border-indigo-500/40 rounded-xl overflow-hidden flex flex-col justify-between transition shadow-lg outline-none cursor-pointer"
+                >
+                  <div className="p-4 flex flex-row gap-3 sm:gap-4">
+                    <div className="w-20 h-28 sm:w-24 sm:h-36 rounded-lg bg-gradient-to-br from-indigo-900/60 via-slate-900 to-slate-950 border border-slate-800 shrink-0 overflow-hidden flex items-center justify-center relative">
+                      {posterUrl ? (
+                        <img
+                          src={posterUrl}
+                          alt={s.title}
+                          loading="lazy"
+                          decoding="async"
+                          className="w-full h-full object-cover"
+                          onError={(e) => {
+                            (e.currentTarget as HTMLImageElement).style.display = 'none';
+                          }}
+                        />
+                      ) : (
                       <Tv className="w-8 h-8 text-indigo-400/60" />
                     )}
                     <span className="absolute bottom-1.5 right-1.5 text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-950/90 text-indigo-300 border border-indigo-500/30">
@@ -454,7 +477,17 @@ export const SeriesTab: React.FC<SeriesTabProps> = ({
               </div>
             );
           })}
-        </div>
+          </div>
+          <LazyLoadSentinel
+            visibleCount={lazySeries.visibleCount}
+            totalCount={filteredSeries.length}
+            remainingCount={lazySeries.remainingCount}
+            hasMore={lazySeries.hasMore}
+            sentinelRef={lazySeries.sentinelRef}
+            onLoadMore={lazySeries.loadMore}
+            itemLabel="series"
+          />
+        </>
       )}
     </div>
   );

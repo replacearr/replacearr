@@ -45,6 +45,10 @@ interface MovieDetailPanelProps {
   onAddByPerson?: (person: MoviePersonCredit) => void;
   onNotify?: (msg: string, isError?: boolean) => void;
   onUpdated?: (movie: Movie) => void;
+  canWrite?: boolean;
+  canDelete?: boolean;
+  canSearch?: boolean;
+  canGrab?: boolean;
 }
 
 const LANG_NAMES: Record<string, string> = {
@@ -97,6 +101,10 @@ export const MovieDetailPanel: React.FC<MovieDetailPanelProps> = ({
   onAddByPerson,
   onNotify,
   onUpdated,
+  canWrite = true,
+  canDelete = true,
+  canSearch = true,
+  canGrab = true,
 }) => {
   const [movie, setMovie] = useState<Movie>(initial);
   const [files, setFiles] = useState<MovieFilesResponse | null>(null);
@@ -234,48 +242,58 @@ export const MovieDetailPanel: React.FC<MovieDetailPanelProps> = ({
           Back to library
         </button>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            onClick={() => setEditOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-500/15 text-sky-300 border border-sky-500/30 text-xs font-semibold transition"
-          >
-            <Pencil className="w-3.5 h-3.5" />
-            Edit
-          </button>
-          <button
-            onClick={() => void handleRefresh()}
-            disabled={refreshing}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 text-slate-200 border border-slate-700 text-xs font-semibold transition disabled:opacity-50"
-          >
-            {refreshing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
-            Refresh metadata
-          </button>
-          <button
-            onClick={() =>
-              onManualTorrent({
-                title: movie.title,
-                mediaType: 'movie',
-                movieId: movie.id,
-              })
-            }
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30 text-xs font-semibold transition"
-          >
-            <Magnet className="w-3.5 h-3.5" />
-            Add torrent
-          </button>
-          <button
-            onClick={searchMovie}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition"
-          >
-            <Search className="w-3.5 h-3.5" />
-            Interactive Search
-          </button>
-          <button
-            onClick={onDelete}
-            className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition"
-            title="Delete movie"
-          >
-            <Trash2 className="w-4 h-4" />
-          </button>
+          {canWrite && (
+            <>
+              <button
+                onClick={() => setEditOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-500/15 text-sky-300 border border-sky-500/30 text-xs font-semibold transition"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+                Edit
+              </button>
+              <button
+                onClick={() => void handleRefresh()}
+                disabled={refreshing}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 text-slate-200 border border-slate-700 text-xs font-semibold transition disabled:opacity-50"
+              >
+                {refreshing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+                Refresh metadata
+              </button>
+            </>
+          )}
+          {canGrab && (
+            <button
+              onClick={() =>
+                onManualTorrent({
+                  title: movie.title,
+                  mediaType: 'movie',
+                  movieId: movie.id,
+                })
+              }
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30 text-xs font-semibold transition"
+            >
+              <Magnet className="w-3.5 h-3.5" />
+              Add torrent
+            </button>
+          )}
+          {canSearch && (
+            <button
+              onClick={searchMovie}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition"
+            >
+              <Search className="w-3.5 h-3.5" />
+              Interactive Search
+            </button>
+          )}
+          {canDelete && (
+            <button
+              onClick={onDelete}
+              className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition"
+              title="Delete movie"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          )}
         </div>
       </div>
 
@@ -429,7 +447,7 @@ export const MovieDetailPanel: React.FC<MovieDetailPanelProps> = ({
           </div>
         </div>
 
-        <SubtitlesPanel kind="movie" id={movie.id} hasFile={movie.hasFile} onNotify={onNotify} />
+        <SubtitlesPanel kind="movie" id={movie.id} hasFile={movie.hasFile} canWrite={canWrite} onNotify={onNotify} />
 
         <section className="rounded-xl border border-slate-800 bg-slate-950/50 p-4">
           <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-400 mb-3">Media files</h3>
@@ -465,9 +483,9 @@ export const MovieDetailPanel: React.FC<MovieDetailPanelProps> = ({
                       <td className="py-2 pr-3">{formatDate(f.dateAdded)}</td>
                       <td className="py-2 pr-0">
                         <FileActions
-                          onEdit={() => setEditingFile(f)}
+                          onEdit={canWrite ? () => setEditingFile(f) : undefined}
                           onDetails={() => setDetailsTarget({ kind: 'media', file: f })}
-                          onDelete={() => void handleDeleteMediaFile(f)}
+                          onDelete={canDelete ? () => void handleDeleteMediaFile(f) : undefined}
                         />
                       </td>
                     </tr>
@@ -501,9 +519,9 @@ export const MovieDetailPanel: React.FC<MovieDetailPanelProps> = ({
                       <td className="py-2 pr-3">{formatBytes(f.size)}</td>
                       <td className="py-2 pr-0">
                         <FileActions
-                          onEdit={() => setEditingExtra(f)}
+                          onEdit={canWrite ? () => setEditingExtra(f) : undefined}
                           onDetails={() => setDetailsTarget({ kind: 'extra', file: f })}
-                          onDelete={() => void handleDeleteExtraFile(f)}
+                          onDelete={canDelete ? () => void handleDeleteExtraFile(f) : undefined}
                         />
                       </td>
                     </tr>
@@ -631,7 +649,7 @@ export const MovieDetailPanel: React.FC<MovieDetailPanelProps> = ({
 const FileActions: React.FC<{
   onEdit?: () => void;
   onDetails: () => void;
-  onDelete: () => void;
+  onDelete?: () => void;
 }> = ({ onEdit, onDetails, onDelete }) => (
   <div className="flex items-center justify-end gap-1">
     {onEdit ? (
@@ -654,15 +672,17 @@ const FileActions: React.FC<{
       <Info className="w-3.5 h-3.5" />
       <span className="hidden sm:inline">Details</span>
     </button>
-    <button
-      type="button"
-      onClick={onDelete}
-      className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-rose-300 hover:bg-rose-500/10"
-      title="Delete"
-    >
-      <Trash2 className="w-3.5 h-3.5" />
-      <span className="hidden sm:inline">Delete</span>
-    </button>
+    {onDelete ? (
+      <button
+        type="button"
+        onClick={onDelete}
+        className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-rose-300 hover:bg-rose-500/10"
+        title="Delete"
+      >
+        <Trash2 className="w-3.5 h-3.5" />
+        <span className="hidden sm:inline">Delete</span>
+      </button>
+    ) : null}
   </div>
 );
 

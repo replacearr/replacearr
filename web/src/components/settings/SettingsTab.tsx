@@ -41,6 +41,7 @@ export interface SettingsTabProps {
   indexers: Indexer[];
   profiles: QualityProfile[];
   rootFolders: RootFolder[];
+  userPermissions?: string[] | null;
   onRefresh: () => Promise<void>;
   onNotify: (msg: string, isError?: boolean) => void;
   onConfigChange: (config: AppConfig) => void;
@@ -55,6 +56,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   indexers,
   profiles,
   rootFolders,
+  userPermissions,
   onRefresh,
   onNotify,
   onConfigChange,

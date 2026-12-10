@@ -58,6 +58,9 @@ interface IndexersSearchTabProps {
   onSaveConfig?: (next: AppConfig) => Promise<AppConfig>;
   onRefresh: () => Promise<void>;
   onNotify: (msg: string, isError?: boolean) => void;
+  canWrite?: boolean;
+  canSearch?: boolean;
+  canManageSystem?: boolean;
 }
 
 export const IndexersSearchTab: React.FC<IndexersSearchTabProps> = ({
@@ -68,6 +71,9 @@ export const IndexersSearchTab: React.FC<IndexersSearchTabProps> = ({
   onSaveConfig,
   onRefresh,
   onNotify,
+  canWrite = true,
+  canSearch = true,
+  canManageSystem = true,
 }) => {
   const { confirm, dialog } = useConfirm();
   const [subView, setSubView] = useState<'indexers' | 'cardigann' | 'flaresolverr'>('indexers');
@@ -327,14 +333,16 @@ export const IndexersSearchTab: React.FC<IndexersSearchTabProps> = ({
             </button>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setIndexerForm(blankIndexerForm())}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold rounded-lg transition"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Add Indexer</span>
-          </button>
+          {canWrite && (
+            <button
+              type="button"
+              onClick={() => setIndexerForm(blankIndexerForm())}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold rounded-lg transition"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Add Indexer</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -411,21 +419,25 @@ export const IndexersSearchTab: React.FC<IndexersSearchTabProps> = ({
                   >
                     {testingIndexerId === idx.id ? 'Testing…' : 'Test'}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setIndexerForm(indexerToForm(idx))}
-                    className="px-2 py-1 rounded-lg text-xs text-slate-300 hover:text-white hover:bg-slate-800 transition"
-                  >
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleDeleteIndexer(idx)}
-                    className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition"
-                    title="Delete Indexer"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                  {canWrite && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setIndexerForm(indexerToForm(idx))}
+                        className="px-2 py-1 rounded-lg text-xs text-slate-300 hover:text-white hover:bg-slate-800 transition"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteIndexer(idx)}
+                        className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition"
+                        title="Delete Indexer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
             </div>
@@ -643,14 +655,16 @@ export const IndexersSearchTab: React.FC<IndexersSearchTabProps> = ({
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setProxyForm(blankIndexerProxyForm())}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-orange-500 hover:bg-orange-400 text-slate-950 text-xs font-bold rounded-lg transition shrink-0"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Add Indexer Proxy</span>
-            </button>
+            {canWrite && (
+              <button
+                type="button"
+                onClick={() => setProxyForm(blankIndexerProxyForm())}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-orange-500 hover:bg-orange-400 text-slate-950 text-xs font-bold rounded-lg transition shrink-0"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add Indexer Proxy</span>
+              </button>
+            )}
           </div>
 
           {/* Configured Proxies Grid */}
@@ -674,23 +688,25 @@ export const IndexersSearchTab: React.FC<IndexersSearchTabProps> = ({
                         <p className="text-xs text-slate-400 font-mono mt-1 break-all">{proxy.host}</p>
                       </div>
 
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => setProxyForm(indexerProxyToForm(proxy))}
-                          className="px-2 py-1 rounded-lg text-xs text-slate-300 hover:text-white hover:bg-slate-800 transition"
-                        >
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleDeleteProxy(proxy)}
-                          className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition"
-                          title="Delete Indexer Proxy"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
+                      {canWrite && (
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setProxyForm(indexerProxyToForm(proxy))}
+                            className="px-2 py-1 rounded-lg text-xs text-slate-300 hover:text-white hover:bg-slate-800 transition"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteProxy(proxy)}
+                            className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition"
+                            title="Delete Indexer Proxy"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      )}
                     </div>
 
                     <div className="mt-4 flex flex-wrap gap-2 text-[11px]">
@@ -800,7 +816,7 @@ export const IndexersSearchTab: React.FC<IndexersSearchTabProps> = ({
                     matching browser User-Agents
                   </p>
                 </div>
-                {clearances.length > 0 && (
+                {canWrite && clearances.length > 0 && (
                   <button
                     onClick={handleClearClearances}
                     className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-500/20 text-slate-300 hover:text-rose-300 text-xs transition"

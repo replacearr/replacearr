@@ -3,6 +3,8 @@ import { Music, Plus, Search, X, Disc3 } from 'lucide-react';
 import type { Album, Artist, QualityProfile, ReleaseSearchRequest, RootFolder } from '../types';
 import { api } from '../api';
 import { useConfirm } from './modals/ConfirmModal';
+import { useLazySlice } from './media/useLazySlice';
+import { LazyLoadSentinel } from './media/LazyLoadSentinel';
 
 interface MusicTabProps {
   artists: Artist[];
@@ -14,6 +16,9 @@ interface MusicTabProps {
   openAddPanel?: boolean;
   openAddNonce?: number;
   onAddPanelOpened?: () => void;
+  canWrite?: boolean;
+  canDelete?: boolean;
+  canSearch?: boolean;
 }
 
 function pickMusicProfiles(profiles: QualityProfile[]): QualityProfile[] {
@@ -47,6 +52,9 @@ export const MusicTab: React.FC<MusicTabProps> = ({
   openAddPanel = false,
   openAddNonce = 0,
   onAddPanelOpened,
+  canWrite = true,
+  canDelete = true,
+  canSearch = true,
 }) => {
   const { confirm, dialog } = useConfirm();
   const musicRoots = useMemo(
@@ -145,6 +153,8 @@ export const MusicTab: React.FC<MusicTabProps> = ({
   }, [activeArtist, showAddPanel]);
 
   const filtered = artists.filter((a) => a.title.toLowerCase().includes(filterText.toLowerCase()));
+  const lazyArtists = useLazySlice(filtered.length, filterText);
+  const visibleArtists = filtered.slice(0, lazyArtists.visibleCount);
 
   const handleLookup = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -210,13 +220,15 @@ export const MusicTab: React.FC<MusicTabProps> = ({
           </h1>
           <p className="text-sm text-slate-400">{artists.length} artists · MusicBrainz metadata</p>
         </div>
-        <button
-          type="button"
-          onClick={() => setShowAddPanel(true)}
-          className="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-3 py-2.5 sm:py-2 rounded-lg bg-fuchsia-600 hover:bg-fuchsia-500 text-white text-sm font-medium shrink-0"
-        >
-          <Plus className="w-4 h-4" /> Add Artist
-        </button>
+        {canWrite && (
+          <button
+            type="button"
+            onClick={() => setShowAddPanel(true)}
+            className="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-3 py-2.5 sm:py-2 rounded-lg bg-fuchsia-600 hover:bg-fuchsia-500 text-white text-sm font-medium shrink-0"
+          >
+            <Plus className="w-4 h-4" /> Add Artist
+          </button>
+        )}
       </div>
 
       {!musicRoots.length && (
@@ -237,7 +249,7 @@ export const MusicTab: React.FC<MusicTabProps> = ({
       </div>
 
       <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
-        {filtered.map((a) => {
+        {visibleArtists.map((a) => {
           const coverUrl = artistCoverById[a.id];
           return (
             <button
@@ -253,6 +265,7 @@ export const MusicTab: React.FC<MusicTabProps> = ({
                     alt=""
                     className="w-full h-full object-cover"
                     loading="lazy"
+                    decoding="async"
                     onError={(e) => {
                       (e.currentTarget as HTMLImageElement).style.display = 'none';
                     }}
@@ -272,6 +285,16 @@ export const MusicTab: React.FC<MusicTabProps> = ({
           <p className="text-slate-500 text-sm col-span-full">No artists yet. Add one from MusicBrainz.</p>
         )}
       </div>
+
+      <LazyLoadSentinel
+        visibleCount={lazyArtists.visibleCount}
+        totalCount={filtered.length}
+        remainingCount={lazyArtists.remainingCount}
+        hasMore={lazyArtists.hasMore}
+        sentinelRef={lazyArtists.sentinelRef}
+        onLoadMore={lazyArtists.loadMore}
+        itemLabel="artists"
+      />
 
       {activeArtist && (
         <div
@@ -302,49 +325,53 @@ export const MusicTab: React.FC<MusicTabProps> = ({
             </div>
             <div className="flex-1 min-h-0 overflow-auto p-4 space-y-3">
               <div className="flex flex-col sm:flex-row gap-2">
-                <button
-                  type="button"
-                  className="px-3 py-2 rounded-lg bg-sky-600 text-white text-sm"
-                  onClick={() =>
-                    onSearchReleases({
-                      query: activeArtist.title,
-                      type: 'music',
-                      artistId: activeArtist.id,
-                      contextLabel: activeArtist.title,
-                    })
-                  }
-                >
-                  Search releases
-                </button>
-                <button
-                  type="button"
-                  className="px-3 py-2 rounded-lg bg-rose-700/80 text-white text-sm"
-                  onClick={async () => {
-                    const result = await confirm({
-                      title: 'Delete artist',
-                      message: `Are you sure you want to delete "${activeArtist.title}" from the Music library?`,
-                      confirmLabel: 'Delete',
-                      checkboxes: [
-                        {
-                          id: 'deleteFiles',
-                          label: 'Delete Artist Files',
-                          description:
-                            'Move the artist folder to the recycle bin. Nightly cleanup permanently removes items after the configured retention; System → Tasks → Recycle Bin Cleanup empties the bin immediately.',
-                          defaultChecked: false,
-                        },
-                      ],
-                    });
-                    if (!result) return;
-                    await api.deleteArtist(activeArtist.id, {
-                      deleteFiles: result.deleteFiles === true,
-                    });
-                    onNotify(`Removed ${activeArtist.title}`);
-                    setActiveArtist(null);
-                    await onRefresh();
-                  }}
-                >
-                  Remove
-                </button>
+                {canSearch && (
+                  <button
+                    type="button"
+                    className="px-3 py-2 rounded-lg bg-sky-600 text-white text-sm"
+                    onClick={() =>
+                      onSearchReleases({
+                        query: activeArtist.title,
+                        type: 'music',
+                        artistId: activeArtist.id,
+                        contextLabel: activeArtist.title,
+                      })
+                    }
+                  >
+                    Search releases
+                  </button>
+                )}
+                {canDelete && (
+                  <button
+                    type="button"
+                    className="px-3 py-2 rounded-lg bg-rose-700/80 text-white text-sm"
+                    onClick={async () => {
+                      const result = await confirm({
+                        title: 'Delete artist',
+                        message: `Are you sure you want to delete "${activeArtist.title}" from the Music library?`,
+                        confirmLabel: 'Delete',
+                        checkboxes: [
+                          {
+                            id: 'deleteFiles',
+                            label: 'Delete Artist Files',
+                            description:
+                              'Move the artist folder to the recycle bin. Nightly cleanup permanently removes items after the configured retention; System → Tasks → Recycle Bin Cleanup empties the bin immediately.',
+                            defaultChecked: false,
+                          },
+                        ],
+                      });
+                      if (!result) return;
+                      await api.deleteArtist(activeArtist.id, {
+                        deleteFiles: result.deleteFiles === true,
+                      });
+                      onNotify(`Removed ${activeArtist.title}`);
+                      setActiveArtist(null);
+                      await onRefresh();
+                    }}
+                  >
+                    Remove
+                  </button>
+                )}
               </div>
               <ul className="space-y-2">
                 {albums.map((al) => {
@@ -379,21 +406,23 @@ export const MusicTab: React.FC<MusicTabProps> = ({
                           </div>
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        className="text-xs px-3 py-2 rounded bg-slate-800 text-sky-300 shrink-0 self-stretch sm:self-auto"
-                        onClick={() =>
-                          onSearchReleases({
-                            query: `${activeArtist.title} ${al.title}`,
-                            type: 'music',
-                            artistId: activeArtist.id,
-                            albumId: al.id,
-                            contextLabel: `${activeArtist.title} — ${al.title}`,
-                          })
-                        }
-                      >
-                        Search
-                      </button>
+                      {canSearch && (
+                        <button
+                          type="button"
+                          className="text-xs px-3 py-2 rounded bg-slate-800 text-sky-300 shrink-0 self-stretch sm:self-auto"
+                          onClick={() =>
+                            onSearchReleases({
+                              query: `${activeArtist.title} ${al.title}`,
+                              type: 'music',
+                              artistId: activeArtist.id,
+                              albumId: al.id,
+                              contextLabel: `${activeArtist.title} — ${al.title}`,
+                            })
+                          }
+                        >
+                          Search
+                        </button>
+                      )}
                     </li>
                   );
                 })}

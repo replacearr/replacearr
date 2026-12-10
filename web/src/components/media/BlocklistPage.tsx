@@ -12,9 +12,15 @@ export interface BlocklistPageProps {
   media: MediaNavType;
   appUi?: AppConfig['ui'] | null;
   onNotify: (msg: string, isError?: boolean) => void;
+  canManage?: boolean;
 }
 
-export const BlocklistPage: React.FC<BlocklistPageProps> = ({ media, appUi, onNotify }) => {
+export const BlocklistPage: React.FC<BlocklistPageProps> = ({
+  media,
+  appUi,
+  onNotify,
+  canManage = true,
+}) => {
   const { confirm, dialog } = useConfirm();
   const [items, setItems] = useState<BlocklistItem[]>([]);
   const [loading, setLoading] = useState(true);

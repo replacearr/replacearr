@@ -15,6 +15,7 @@ EMBED_DIST := internal/webui/dist
 
 .PHONY: help \
         start stop build-docker \
+        openvpn openvpn-test openvpn-stop \
         build-web build-backend build-plugins build test test-go test-web \
         sync-definitions \
         clean clean-all
@@ -32,6 +33,15 @@ start: ## Start containerized local dev (Air live reload + Vite; /data/TV paths)
 
 stop: ## Stop local containerized stack (keeps ./config and ./data)
 	docker compose down
+
+openvpn: ## Start standalone OpenVPN + SOCKS5 test container for openvpn-proxy plugin
+	./scripts/test-openvpn.sh up
+
+openvpn-test: ## Run end-to-end OpenVPN + SOCKS5 + Replacearr plugin connectivity tests
+	./scripts/test-openvpn.sh test
+
+openvpn-stop: ## Stop and remove the standalone OpenVPN test container
+	./scripts/test-openvpn.sh down
 
 # Sparse-clone Prowlarr/Indexers definitions/v11 into ./definitions (Replacearr-owned catalog).
 # Existing files under ./definitions are replaced; runtime copies under ./config/definitions are untouched.

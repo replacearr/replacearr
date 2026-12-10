@@ -19,6 +19,7 @@ interface InteractiveSearchModalProps {
   onClose: () => void;
   onRefresh: () => Promise<void>;
   onNotify: (msg: string, isError?: boolean) => void;
+  canGrab?: boolean;
 }
 
 type ModalBanner = { message: string; isError: boolean };
@@ -73,6 +74,7 @@ export const InteractiveSearchModal: React.FC<InteractiveSearchModalProps> = ({
   onClose,
   onRefresh,
   onNotify,
+  canGrab = true,
 }) => {
   const seriesId = request.seriesId;
   const movieId = request.movieId;
@@ -386,15 +388,17 @@ export const InteractiveSearchModal: React.FC<InteractiveSearchModalProps> = ({
                       <p className="text-sm font-medium text-slate-100 break-words">{rel.title}</p>
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-[11px] font-mono text-slate-400 truncate">{rel.indexer}</span>
-                        <button
-                          type="button"
-                          onClick={() => void handleGrab(rel)}
-                          disabled={busy}
-                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-semibold shrink-0"
-                        >
-                          <Download className="w-3.5 h-3.5" />
-                          {busy ? 'Grabbing…' : 'Grab'}
-                        </button>
+                        {canGrab && (
+                          <button
+                            type="button"
+                            onClick={() => void handleGrab(rel)}
+                            disabled={busy}
+                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-semibold shrink-0"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                            {busy ? 'Grabbing…' : 'Grab'}
+                          </button>
+                        )}
                       </div>
                     </li>
                   );
@@ -455,17 +459,21 @@ export const InteractiveSearchModal: React.FC<InteractiveSearchModalProps> = ({
                         )}
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap text-right">
-                        <button
-                          type="button"
-                          onClick={() => void handleGrab(rel)}
-                          disabled={grabbingGuid === (rel.guid || rel.title)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-semibold transition"
-                        >
-                          <Download className="w-3.5 h-3.5" />
-                          <span>
-                            {grabbingGuid === (rel.guid || rel.title) ? 'Grabbing...' : 'Grab'}
-                          </span>
-                        </button>
+                        {canGrab ? (
+                          <button
+                            type="button"
+                            onClick={() => void handleGrab(rel)}
+                            disabled={grabbingGuid === (rel.guid || rel.title)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-semibold transition"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                            <span>
+                              {grabbingGuid === (rel.guid || rel.title) ? 'Grabbing...' : 'Grab'}
+                            </span>
+                          </button>
+                        ) : (
+                          <span className="text-[11px] text-slate-500">—</span>
+                        )}
                       </td>
                     </tr>
                   ))}

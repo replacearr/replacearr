@@ -16,11 +16,13 @@ import {
 import type { AppConfig, NavTab, OverviewResponse, QualityProfile, RootFolder } from '../types';
 import { formatBytes } from '../api';
 import { formatAppDate } from '../uiPrefs';
+import { hasPermission } from '../permissions';
 
 interface DashboardTabProps {
   overview: OverviewResponse | null;
   profiles: QualityProfile[];
   rootFolders: RootFolder[];
+  userPermissions?: string[] | null;
   onNavigate: (tab: NavTab) => void;
   onAddSeries: () => void;
   onAddMovie: () => void;
@@ -33,6 +35,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   overview,
   profiles,
   rootFolders,
+  userPermissions,
   onNavigate,
   onAddSeries,
   onAddMovie,
@@ -40,6 +43,20 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   onAddBook,
   appUi,
 }) => {
+  const can = (perm: string) =>
+    userPermissions == null ? true : hasPermission(userPermissions, perm);
+
+  const canTVRead = can('tv:read');
+  const canTVWrite = can('tv:write');
+  const canMoviesRead = can('movies:read');
+  const canMoviesWrite = can('movies:write');
+  const canMusicRead = can('music:read');
+  const canMusicWrite = can('music:write');
+  const canBooksRead = can('books:read');
+  const canBooksWrite = can('books:write');
+  const canIndexersRead = can('indexers:read');
+  const canDownloadsRead = can('downloads:read');
+  const canSystemRead = can('system:read');
 
   const counts = overview?.counts ?? {
     series: 0,
@@ -74,21 +91,25 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
             </p>
           </div>
           <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 sm:pt-2">
-            <button
-              type="button"
-              onClick={onAddSeries}
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 sm:px-3.5 sm:py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-lg transition"
-            >
-              Add Series
-            </button>
-            <button
-              type="button"
-              onClick={onAddMovie}
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 sm:px-3.5 sm:py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg transition"
-            >
-              Add Movie
-            </button>
-            {onAddArtist && (
+            {canTVWrite && (
+              <button
+                type="button"
+                onClick={onAddSeries}
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 sm:px-3.5 sm:py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-lg transition"
+              >
+                Add Series
+              </button>
+            )}
+            {canMoviesWrite && (
+              <button
+                type="button"
+                onClick={onAddMovie}
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 sm:px-3.5 sm:py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg transition"
+              >
+                Add Movie
+              </button>
+            )}
+            {onAddArtist && canMusicWrite && (
               <button
                 type="button"
                 onClick={onAddArtist}
@@ -97,7 +118,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                 Add Artist
               </button>
             )}
-            {onAddBook && (
+            {onAddBook && canBooksWrite && (
               <button
                 type="button"
                 onClick={onAddBook}
@@ -106,19 +127,22 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                 Add Book
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => onNavigate('series')}
-              className="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 sm:px-3.5 sm:py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold rounded-lg transition"
-            >
-              Browse TV
-            </button>
+            {canTVRead && (
+              <button
+                type="button"
+                onClick={() => onNavigate('series')}
+                className="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 sm:px-3.5 sm:py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold rounded-lg transition"
+              >
+                Browse TV
+              </button>
+            )}
           </div>
         </div>
       </div>
 
       {/* Unified Metric Cards — compact 2-col tiles on mobile */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-2.5">
+        {canTVRead && (
         <button
           type="button"
           onClick={() => onNavigate('series')}
@@ -136,7 +160,9 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
             <ArrowUpRight className="w-3 h-3 text-indigo-400 opacity-0 group-hover:opacity-100 transition shrink-0" />
           </div>
         </button>
+        )}
 
+        {canMoviesRead && (
         <button
           type="button"
           onClick={() => onNavigate('movies')}
@@ -154,7 +180,9 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
             <ArrowUpRight className="w-3 h-3 text-emerald-400 opacity-0 group-hover:opacity-100 transition shrink-0" />
           </div>
         </button>
+        )}
 
+        {canMusicRead && (
         <button
           type="button"
           onClick={() => onNavigate('music')}
@@ -172,7 +200,9 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
             <ArrowUpRight className="w-3 h-3 text-fuchsia-400 opacity-0 group-hover:opacity-100 transition shrink-0" />
           </div>
         </button>
+        )}
 
+        {canBooksRead && (
         <button
           type="button"
           onClick={() => onNavigate('books')}
@@ -190,7 +220,9 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
             <ArrowUpRight className="w-3 h-3 text-amber-400 opacity-0 group-hover:opacity-100 transition shrink-0" />
           </div>
         </button>
+        )}
 
+        {canIndexersRead && (
         <button
           type="button"
           onClick={() => onNavigate('indexers')}
@@ -208,7 +240,9 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
             <ArrowUpRight className="w-3 h-3 text-amber-400 opacity-0 group-hover:opacity-100 transition shrink-0" />
           </div>
         </button>
+        )}
 
+        {canDownloadsRead && (
         <button
           type="button"
           onClick={() => onNavigate('queue')}
@@ -226,11 +260,14 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
             <ArrowUpRight className="w-3 h-3 text-sky-400 opacity-0 group-hover:opacity-100 transition shrink-0" />
           </div>
         </button>
+        )}
       </div>
 
       {/* Active Queue Preview + Recent History */}
+      {(canDownloadsRead || canSystemRead) && (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Active Queue Preview */}
+        {canDownloadsRead && (
         <div className="lg:col-span-7 bg-slate-900/90 border border-slate-800 rounded-xl p-5 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-4">
@@ -342,8 +379,10 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
             </div>
           </div>
         </div>
+        )}
 
         {/* Recent Activity & History */}
+        {canSystemRead && (
         <div className="lg:col-span-5 bg-slate-900/90 border border-slate-800 rounded-xl p-5 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-4">
@@ -394,7 +433,9 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
             <span>Version {overview?.system?.version || '1.0.0-go'}</span>
           </div>
         </div>
+        )}
       </div>
+      )}
     </div>
   );
 };

@@ -92,8 +92,10 @@ export const IndexerProxyModal: React.FC<IndexerProxyModalProps> = ({
         const updated = await api.updateIndexerProxy(form.id, payload);
         onNotify(`Updated indexer proxy "${updated.name}"`);
       }
-      await onSaved();
       onClose();
+      void Promise.resolve(onSaved()).catch((err) => {
+        onNotify(errorText(err, 'Saved, but failed to refresh indexer proxies'), true);
+      });
     } catch (err) {
       onNotify(errorText(err, 'Failed to save indexer proxy'), true);
     } finally {

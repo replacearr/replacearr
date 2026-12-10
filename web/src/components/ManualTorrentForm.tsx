@@ -76,8 +76,10 @@ export const ManualTorrentForm: React.FC<ManualTorrentFormProps> = ({
         seasonNumber: target.seasonNumber,
       });
       onNotify(`Queued manual torrent${target.title ? ` for "${target.title}"` : ''}`);
-      await onSuccess?.();
       onClose();
+      void Promise.resolve(onSuccess?.()).catch((err) => {
+        onNotify(err instanceof Error ? err.message : 'Queued, but failed to refresh', true);
+      });
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Failed to add manual torrent', true);
     } finally {

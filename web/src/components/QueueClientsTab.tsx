@@ -73,6 +73,9 @@ interface QueueClientsTabProps {
   onRefresh: () => Promise<void>;
   onRefreshQueue?: () => Promise<void>;
   onNotify: (msg: string, isError?: boolean) => void;
+  canWrite?: boolean;
+  canWriteProfiles?: boolean;
+  canManageSystem?: boolean;
 }
 
 export const QueueClientsTab: React.FC<QueueClientsTabProps> = ({
@@ -85,6 +88,9 @@ export const QueueClientsTab: React.FC<QueueClientsTabProps> = ({
   onRefresh,
   onRefreshQueue,
   onNotify,
+  canWrite = true,
+  canWriteProfiles = true,
+  canManageSystem = true,
 }) => {
   const { confirm, dialog } = useConfirm();
   const [clientForm, setClientForm] = useState<DownloadClientForm | null>(null);
@@ -358,15 +364,17 @@ export const QueueClientsTab: React.FC<QueueClientsTabProps> = ({
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      onClick={() => handleRemoveQueueItem(item)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 text-xs font-medium transition"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>Remove</span>
-                    </button>
-                  </div>
+                  {canWrite && (
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        onClick={() => handleRemoveQueueItem(item)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 text-xs font-medium transition"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Remove</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -399,14 +407,16 @@ export const QueueClientsTab: React.FC<QueueClientsTabProps> = ({
               <Radar className={`w-4 h-4 ${discovering ? 'animate-pulse' : ''}`} />
               <span>{discovering ? 'Scanning…' : 'Find nearby'}</span>
             </button>
-            <button
-              type="button"
-              onClick={() => setClientForm(blankDownloadClientForm(clients))}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-lg transition"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Add Download Client</span>
-            </button>
+            {canWrite && (
+              <button
+                type="button"
+                onClick={() => setClientForm(blankDownloadClientForm(clients))}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-lg transition"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add Download Client</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -492,20 +502,24 @@ export const QueueClientsTab: React.FC<QueueClientsTabProps> = ({
                   {dc.enable ? 'Enabled' : 'Disabled'}
                 </span>
                 <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => setClientForm(downloadClientToForm(dc))}
-                    className="px-2 py-1 rounded-lg text-xs text-slate-300 hover:text-white hover:bg-slate-800 transition"
-                  >
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleDeleteClient(dc)}
-                    className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                  {canWrite && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setClientForm(downloadClientToForm(dc))}
+                        className="px-2 py-1 rounded-lg text-xs text-slate-300 hover:text-white hover:bg-slate-800 transition"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteClient(dc)}
+                        className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
             </div>
@@ -540,15 +554,17 @@ export const QueueClientsTab: React.FC<QueueClientsTabProps> = ({
                     <span className="font-mono text-emerald-400 whitespace-nowrap">
                       {formatBytes(rf.freeSpace)} free
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => void handleDeleteRootFolder(rf)}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-300 hover:bg-rose-500/10 transition"
-                      title={`Remove ${rf.path}`}
-                      aria-label={`Remove root folder ${rf.path}`}
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    {canWriteProfiles && (
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteRootFolder(rf)}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-300 hover:bg-rose-500/10 transition"
+                        title={`Remove ${rf.path}`}
+                        aria-label={`Remove root folder ${rf.path}`}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                   </div>
                 </div>
               ))

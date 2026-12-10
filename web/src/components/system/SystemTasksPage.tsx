@@ -8,9 +8,14 @@ import type { AppConfig } from '../../types';
 export interface SystemTasksPageProps {
   appUi?: AppConfig['ui'] | null;
   onNotify: (msg: string, isError?: boolean) => void;
+  canManage?: boolean;
 }
 
-export const SystemTasksPage: React.FC<SystemTasksPageProps> = ({ appUi, onNotify }) => {
+export const SystemTasksPage: React.FC<SystemTasksPageProps> = ({
+  appUi,
+  onNotify,
+  canManage = true,
+}) => {
   const [tasks, setTasks] = useState<SystemTask[]>([]);
 
   const load = useCallback(async () => {

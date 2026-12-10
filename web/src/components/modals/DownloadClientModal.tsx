@@ -160,8 +160,10 @@ export const DownloadClientModal: React.FC<DownloadClientModalProps> = ({
         const updated = await api.updateDownloadClient(form.id, payload);
         onNotify(`Updated download client "${updated.name}"`);
       }
-      await onSaved();
       onClose();
+      void Promise.resolve(onSaved()).catch((err) => {
+        onNotify(errorText(err, 'Saved, but failed to refresh download clients'), true);
+      });
     } catch (err) {
       onNotify(errorText(err, 'Failed to save download client'), true);
     } finally {

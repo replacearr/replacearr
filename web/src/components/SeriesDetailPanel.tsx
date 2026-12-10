@@ -29,6 +29,10 @@ interface SeriesDetailPanelProps {
   onSearchReleases: (req: ReleaseSearchRequest) => void;
   onManualTorrent: (target: ManualTorrentTarget) => void;
   onNotify?: (msg: string, isError?: boolean) => void;
+  canWrite?: boolean;
+  canDelete?: boolean;
+  canSearch?: boolean;
+  canGrab?: boolean;
 }
 
 function seasonLabel(n: number): string {
@@ -46,6 +50,10 @@ export const SeriesDetailPanel: React.FC<SeriesDetailPanelProps> = ({
   onSearchReleases,
   onManualTorrent,
   onNotify,
+  canWrite = true,
+  canDelete = true,
+  canSearch = true,
+  canGrab = true,
 }) => {
   const seasons = useMemo(() => {
     const map = new Map<number, Episode[]>();
@@ -130,33 +138,39 @@ export const SeriesDetailPanel: React.FC<SeriesDetailPanelProps> = ({
           Back to library
         </button>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            onClick={() =>
-              onManualTorrent({
-                title: series.title,
-                mediaType: 'tv',
-                seriesId: series.id,
-              })
-            }
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30 text-xs font-semibold transition"
-          >
-            <Magnet className="w-3.5 h-3.5" />
-            Add torrent
-          </button>
-          <button
-            onClick={searchSeries}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition"
-          >
-            <Search className="w-3.5 h-3.5" />
-            Search series
-          </button>
-          <button
-            onClick={onDelete}
-            className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition"
-            title="Delete series"
-          >
-            <Trash2 className="w-4 h-4" />
-          </button>
+          {canGrab && (
+            <button
+              onClick={() =>
+                onManualTorrent({
+                  title: series.title,
+                  mediaType: 'tv',
+                  seriesId: series.id,
+                })
+              }
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30 text-xs font-semibold transition"
+            >
+              <Magnet className="w-3.5 h-3.5" />
+              Add torrent
+            </button>
+          )}
+          {canSearch && (
+            <button
+              onClick={searchSeries}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition"
+            >
+              <Search className="w-3.5 h-3.5" />
+              Search series
+            </button>
+          )}
+          {canDelete && (
+            <button
+              onClick={onDelete}
+              className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition"
+              title="Delete series"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          )}
         </div>
       </div>
 
@@ -251,29 +265,33 @@ export const SeriesDetailPanel: React.FC<SeriesDetailPanelProps> = ({
                       {season.have}/{season.total}
                     </span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => searchSeason(season.seasonNumber)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/30 text-[11px] font-medium transition"
-                  >
-                    <Radio className="w-3 h-3" />
-                    Search season
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onManualTorrent({
-                        title: `${series.title} S${String(season.seasonNumber).padStart(2, '0')}`,
-                        mediaType: 'tv',
-                        seriesId: series.id,
-                        seasonNumber: season.seasonNumber,
-                      })
-                    }
-                    className="p-1.5 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30"
-                    title="Add torrent for season"
-                  >
-                    <Magnet className="w-3.5 h-3.5" />
-                  </button>
+                  {canSearch && (
+                    <button
+                      type="button"
+                      onClick={() => searchSeason(season.seasonNumber)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/30 text-[11px] font-medium transition"
+                    >
+                      <Radio className="w-3 h-3" />
+                      Search season
+                    </button>
+                  )}
+                  {canGrab && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onManualTorrent({
+                          title: `${series.title} S${String(season.seasonNumber).padStart(2, '0')}`,
+                          mediaType: 'tv',
+                          seriesId: series.id,
+                          seasonNumber: season.seasonNumber,
+                        })
+                      }
+                      className="p-1.5 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30"
+                      title="Add torrent for season"
+                    >
+                      <Magnet className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                 </div>
 
                 {open && (
@@ -314,27 +332,31 @@ export const SeriesDetailPanel: React.FC<SeriesDetailPanelProps> = ({
                               <Calendar className="w-3 h-3" />
                               {ep.airDate ? formatAppDate(ep.airDate, appUi) : 'TBA'}
                             </span>
-                            <button
-                              onClick={() => searchEpisode(ep)}
-                              className="px-2.5 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600 text-indigo-300 hover:text-white border border-indigo-500/30 text-xs font-medium transition"
-                            >
-                              Search
-                            </button>
-                            <button
-                              onClick={() =>
-                                onManualTorrent({
-                                  title: `${series.title} S${String(ep.seasonNumber).padStart(2, '0')}E${String(ep.episodeNumber).padStart(2, '0')}`,
-                                  mediaType: 'tv',
-                                  seriesId: series.id,
-                                  episodeId: ep.id,
-                                  seasonNumber: ep.seasonNumber,
-                                })
-                              }
-                              className="p-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30"
-                              title="Add torrent"
-                            >
-                              <Magnet className="w-3.5 h-3.5" />
-                            </button>
+                            {canSearch && (
+                              <button
+                                onClick={() => searchEpisode(ep)}
+                                className="px-2.5 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600 text-indigo-300 hover:text-white border border-indigo-500/30 text-xs font-medium transition"
+                              >
+                                Search
+                              </button>
+                            )}
+                            {canGrab && (
+                              <button
+                                onClick={() =>
+                                  onManualTorrent({
+                                    title: `${series.title} S${String(ep.seasonNumber).padStart(2, '0')}E${String(ep.episodeNumber).padStart(2, '0')}`,
+                                    mediaType: 'tv',
+                                    seriesId: series.id,
+                                    episodeId: ep.id,
+                                    seasonNumber: ep.seasonNumber,
+                                  })
+                                }
+                                className="p-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30"
+                                title="Add torrent"
+                              >
+                                <Magnet className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                           </div>
                         </div>
                         {ep.hasFile ? (
@@ -343,6 +365,7 @@ export const SeriesDetailPanel: React.FC<SeriesDetailPanelProps> = ({
                               kind="episode"
                               id={ep.id}
                               hasFile={ep.hasFile}
+                              canWrite={canWrite}
                               compact
                               onNotify={onNotify}
                             />

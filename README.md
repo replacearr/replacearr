@@ -1,6 +1,7 @@
 # Replacearr
 
 [![CI](https://github.com/replacearr/replacearr/actions/workflows/ci.yml/badge.svg)](https://github.com/replacearr/replacearr/actions/workflows/ci.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/replacearr/replacearr/badge)](https://scorecard.dev/viewer/?uri=github.com/replacearr/replacearr)
 [![Release](https://img.shields.io/github/v/release/replacearr/replacearr?label=release)](https://github.com/replacearr/replacearr/releases/latest)
 [![Docker Image](https://img.shields.io/docker/v/ldrrp/replacearr?label=docker&logo=docker&color=2496ED)](https://hub.docker.com/r/ldrrp/replacearr)
 [![Go](https://img.shields.io/github/go-mod/go-version/replacearr/replacearr)](https://github.com/replacearr/replacearr/blob/main/go.mod)

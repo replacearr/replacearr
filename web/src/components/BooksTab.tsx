@@ -3,6 +3,8 @@ import { BookOpen, Plus, Search, X, Headphones } from 'lucide-react';
 import type { Author, Book, Edition, QualityProfile, ReleaseSearchRequest, RootFolder } from '../types';
 import { api } from '../api';
 import { useConfirm } from './modals/ConfirmModal';
+import { useLazySlice } from './media/useLazySlice';
+import { LazyLoadSentinel } from './media/LazyLoadSentinel';
 
 interface BooksTabProps {
   authors: Author[];
@@ -16,6 +18,9 @@ interface BooksTabProps {
   openAddPanel?: boolean;
   openAddNonce?: number;
   onAddPanelOpened?: () => void;
+  canWrite?: boolean;
+  canDelete?: boolean;
+  canSearch?: boolean;
 }
 
 function pickFormatProfiles(profiles: QualityProfile[], format: string): QualityProfile[] {
@@ -35,6 +40,9 @@ export const BooksTab: React.FC<BooksTabProps> = ({
   openAddPanel = false,
   openAddNonce = 0,
   onAddPanelOpened,
+  canWrite = true,
+  canDelete = true,
+  canSearch = true,
 }) => {
   const { confirm, dialog } = useConfirm();
   const [format, setFormat] = useState<'ebook' | 'audiobook'>('ebook');
@@ -72,6 +80,8 @@ export const BooksTab: React.FC<BooksTabProps> = ({
     if (eds.length === 0) return true;
     return eds.some((e) => e.format === format);
   });
+  const lazyBooks = useLazySlice(filteredBooks.length, `${format}:${filterText}`);
+  const visibleBooks = filteredBooks.slice(0, lazyBooks.visibleCount);
   const editionsFor = (bookId: number) => editions.filter((e) => e.bookId === bookId);
   const authorName = (authorId: number) => authors.find((a) => a.id === authorId)?.title || 'Unknown';
 
@@ -127,13 +137,15 @@ export const BooksTab: React.FC<BooksTabProps> = ({
               {books.length} books · {authors.length} authors · OpenLibrary
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => setShowAddPanel(true)}
-            className="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-3 py-2.5 sm:py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-sm font-medium shrink-0"
-          >
-            <Plus className="w-4 h-4" /> Add Book
-          </button>
+          {canWrite && (
+            <button
+              type="button"
+              onClick={() => setShowAddPanel(true)}
+              className="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-3 py-2.5 sm:py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-sm font-medium shrink-0"
+            >
+              <Plus className="w-4 h-4" /> Add Book
+            </button>
+          )}
         </div>
 
         <div className="grid grid-cols-2 rounded-lg overflow-hidden border border-slate-700 text-sm w-full sm:w-auto sm:inline-grid">
@@ -173,7 +185,7 @@ export const BooksTab: React.FC<BooksTabProps> = ({
       </div>
 
       <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
-        {filteredBooks.map((b) => (
+        {visibleBooks.map((b) => (
           <button
             key={b.id}
             type="button"
@@ -195,6 +207,16 @@ export const BooksTab: React.FC<BooksTabProps> = ({
           </p>
         )}
       </div>
+
+      <LazyLoadSentinel
+        visibleCount={lazyBooks.visibleCount}
+        totalCount={filteredBooks.length}
+        remainingCount={lazyBooks.remainingCount}
+        hasMore={lazyBooks.hasMore}
+        sentinelRef={lazyBooks.sentinelRef}
+        onLoadMore={lazyBooks.loadMore}
+        itemLabel={format === 'audiobook' ? 'audiobooks' : 'ebooks'}
+      />
 
       {activeBook && (
         <div className="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-black/70 p-0 sm:p-4">
@@ -224,54 +246,58 @@ export const BooksTab: React.FC<BooksTabProps> = ({
                     {ed.hasFile ? ' · on disk' : ''}
                     {ed.isbn13 ? ` · ${ed.isbn13}` : ''}
                   </div>
-                  <button
-                    type="button"
-                    className="text-xs px-3 py-2 rounded bg-slate-800 text-sky-300 self-stretch sm:self-auto"
-                    onClick={() =>
-                      onSearchReleases({
-                        query: activeBook.title,
-                        type: ed.format,
-                        authorId: activeBook.authorId,
-                        bookId: activeBook.id,
-                        editionId: ed.id,
-                        contextLabel: `${activeBook.title} (${ed.format})`,
-                      })
-                    }
-                  >
-                    Search
-                  </button>
+                  {canSearch && (
+                    <button
+                      type="button"
+                      className="text-xs px-3 py-2 rounded bg-slate-800 text-sky-300 self-stretch sm:self-auto"
+                      onClick={() =>
+                        onSearchReleases({
+                          query: activeBook.title,
+                          type: ed.format,
+                          authorId: activeBook.authorId,
+                          bookId: activeBook.id,
+                          editionId: ed.id,
+                          contextLabel: `${activeBook.title} (${ed.format})`,
+                        })
+                      }
+                    >
+                      Search
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>
-            <button
-              type="button"
-              className="w-full sm:w-auto px-3 py-2 rounded-lg bg-rose-700/80 text-white text-sm"
-              onClick={async () => {
-                const result = await confirm({
-                  title: 'Delete book',
-                  message: `Are you sure you want to delete "${activeBook.title}" from the Books library?`,
-                  confirmLabel: 'Delete',
-                  checkboxes: [
-                    {
-                      id: 'deleteFiles',
-                      label: 'Delete Book Files',
-                      description:
-                        'Move edition folders to the recycle bin. Nightly cleanup permanently removes items after the configured retention; System → Tasks → Recycle Bin Cleanup empties the bin immediately.',
-                      defaultChecked: false,
-                    },
-                  ],
-                });
-                if (!result) return;
-                await api.deleteBook(activeBook.id, {
-                  deleteFiles: result.deleteFiles === true,
-                });
-                onNotify(`Removed ${activeBook.title}`);
-                setActiveBook(null);
-                await onRefresh();
-              }}
-            >
-              Remove book
-            </button>
+            {canDelete && (
+              <button
+                type="button"
+                className="w-full sm:w-auto px-3 py-2 rounded-lg bg-rose-700/80 text-white text-sm"
+                onClick={async () => {
+                  const result = await confirm({
+                    title: 'Delete book',
+                    message: `Are you sure you want to delete "${activeBook.title}" from the Books library?`,
+                    confirmLabel: 'Delete',
+                    checkboxes: [
+                      {
+                        id: 'deleteFiles',
+                        label: 'Delete Book Files',
+                        description:
+                          'Move edition folders to the recycle bin. Nightly cleanup permanently removes items after the configured retention; System → Tasks → Recycle Bin Cleanup empties the bin immediately.',
+                        defaultChecked: false,
+                      },
+                    ],
+                  });
+                  if (!result) return;
+                  await api.deleteBook(activeBook.id, {
+                    deleteFiles: result.deleteFiles === true,
+                  });
+                  onNotify(`Removed ${activeBook.title}`);
+                  setActiveBook(null);
+                  await onRefresh();
+                }}
+              >
+                Remove book
+              </button>
+            )}
           </div>
         </div>
       )}

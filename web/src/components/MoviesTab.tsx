@@ -15,6 +15,8 @@ import { useRovingFocus } from '../htpc/useRovingFocus';
 import { ManualTorrentForm, type ManualTorrentTarget } from './ManualTorrentForm';
 import { MovieDetailPanel } from './MovieDetailPanel';
 import { useConfirm } from './modals/ConfirmModal';
+import { useLazySlice } from './media/useLazySlice';
+import { LazyLoadSentinel } from './media/LazyLoadSentinel';
 
 interface MoviesTabProps {
   movies: Movie[];
@@ -26,6 +28,10 @@ interface MoviesTabProps {
   openAddPanel?: boolean;
   openAddNonce?: number;
   onAddPanelOpened?: () => void;
+  canWrite?: boolean;
+  canDelete?: boolean;
+  canSearch?: boolean;
+  canGrab?: boolean;
 }
 
 export const MoviesTab: React.FC<MoviesTabProps> = ({
@@ -38,6 +44,10 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
   openAddPanel = false,
   openAddNonce = 0,
   onAddPanelOpened,
+  canWrite = true,
+  canDelete = true,
+  canSearch = true,
+  canGrab = true,
 }) => {
   const { confirm, dialog } = useConfirm();
   const movieRoots = rootFolders.filter((r) => r.mediaType === 'movie');
@@ -70,13 +80,15 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
       m.title.toLowerCase().includes(filterText.toLowerCase()) ||
       (m.studio || '').toLowerCase().includes(filterText.toLowerCase())
   );
+  const lazyMovies = useLazySlice(filteredMovies.length, filterText);
+  const visibleMovies = filteredMovies.slice(0, lazyMovies.visibleCount);
 
   const gridFocus = useRovingFocus({
-    itemCount: filteredMovies.length,
+    itemCount: visibleMovies.length,
     orientation: 'grid',
     columns: 3,
     onActivate: (index) => {
-      const m = filteredMovies[index];
+      const m = visibleMovies[index];
       if (m) setActiveMovie(m);
     },
   });
@@ -200,8 +212,12 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
           onDelete={() => void handleDeleteMovie(activeMovie)}
           onSearchReleases={onSearchReleases}
           onManualTorrent={setManualTarget}
-          onAddByPerson={openAddForPerson}
+          onAddByPerson={canWrite ? openAddForPerson : undefined}
           onNotify={onNotify}
+          canWrite={canWrite}
+          canDelete={canDelete}
+          canSearch={canSearch}
+          canGrab={canGrab}
           onUpdated={(m) => {
             setActiveMovie(m);
             void onRefresh();
@@ -405,13 +421,15 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
               className="w-full pl-9 pr-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
             />
           </div>
-          <button
-            onClick={startAddPanel}
-            className="inline-flex items-center justify-center gap-2 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg shadow-lg shadow-emerald-600/20 transition shrink-0"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Add Movie</span>
-          </button>
+          {canWrite && (
+            <button
+              onClick={startAddPanel}
+              className="inline-flex items-center justify-center gap-2 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg shadow-lg shadow-emerald-600/20 transition shrink-0"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Add Movie</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -422,38 +440,43 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
           <p className="text-xs text-slate-400 mt-1 mb-5">
             Look up a movie by title or TMDB/IMDb ID to add it to your library.
           </p>
-          <button
-            onClick={startAddPanel}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg transition"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Lookup & Add Movie</span>
-          </button>
+          {canWrite && (
+            <button
+              onClick={startAddPanel}
+              className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg transition"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Lookup & Add Movie</span>
+            </button>
+          )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-          {filteredMovies.map((m, index) => {
-            const posterUrl = getPosterUrl(m);
-            return (
-              <div
-                key={m.id}
-                {...gridFocus.itemProps(index)}
-                role="button"
-                onClick={() => setActiveMovie(m)}
-                className="group bg-slate-900/90 border border-slate-800 hover:border-emerald-500/40 rounded-xl overflow-hidden flex flex-col justify-between transition shadow-lg outline-none cursor-pointer"
-              >
-                <div className="p-4 flex flex-row gap-3 sm:gap-4">
-                  <div className="w-20 h-28 sm:w-24 sm:h-36 rounded-lg bg-gradient-to-br from-emerald-900/60 via-slate-900 to-slate-950 border border-slate-800 shrink-0 overflow-hidden flex items-center justify-center relative">
-                    {posterUrl ? (
-                      <img
-                        src={posterUrl}
-                        alt={m.title}
-                        className="w-full h-full object-cover"
-                        onError={(e) => {
-                          (e.currentTarget as HTMLImageElement).style.display = 'none';
-                        }}
-                      />
-                    ) : (
+        <>
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+            {visibleMovies.map((m, index) => {
+              const posterUrl = getPosterUrl(m);
+              return (
+                <div
+                  key={m.id}
+                  {...gridFocus.itemProps(index)}
+                  role="button"
+                  onClick={() => setActiveMovie(m)}
+                  className="group bg-slate-900/90 border border-slate-800 hover:border-emerald-500/40 rounded-xl overflow-hidden flex flex-col justify-between transition shadow-lg outline-none cursor-pointer"
+                >
+                  <div className="p-4 flex flex-row gap-3 sm:gap-4">
+                    <div className="w-20 h-28 sm:w-24 sm:h-36 rounded-lg bg-gradient-to-br from-emerald-900/60 via-slate-900 to-slate-950 border border-slate-800 shrink-0 overflow-hidden flex items-center justify-center relative">
+                      {posterUrl ? (
+                        <img
+                          src={posterUrl}
+                          alt={m.title}
+                          loading="lazy"
+                          decoding="async"
+                          className="w-full h-full object-cover"
+                          onError={(e) => {
+                            (e.currentTarget as HTMLImageElement).style.display = 'none';
+                          }}
+                        />
+                      ) : (
                       <Film className="w-8 h-8 text-emerald-400/60" />
                     )}
                     <span className="absolute bottom-1.5 right-1.5 text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-950/90 text-emerald-300 border border-emerald-500/30">
@@ -505,7 +528,17 @@ export const MoviesTab: React.FC<MoviesTabProps> = ({
               </div>
             );
           })}
-        </div>
+          </div>
+          <LazyLoadSentinel
+            visibleCount={lazyMovies.visibleCount}
+            totalCount={filteredMovies.length}
+            remainingCount={lazyMovies.remainingCount}
+            hasMore={lazyMovies.hasMore}
+            sentinelRef={lazyMovies.sentinelRef}
+            onLoadMore={lazyMovies.loadMore}
+            itemLabel="movies"
+          />
+        </>
       )}
     </div>
   );

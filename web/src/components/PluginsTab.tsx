@@ -41,6 +41,8 @@ interface PluginsTabProps {
   onSaveConfig?: (next: AppConfig) => Promise<AppConfig>;
   onRefresh: () => Promise<void>;
   onNotify: (msg: string, isError?: boolean) => void;
+  canManage?: boolean;
+  canManageSystem?: boolean;
 }
 
 const COMPAT_BASE: Record<string, { path: string; label: string; icon: typeof Tv }> = {
@@ -108,6 +110,8 @@ export const PluginsTab: React.FC<PluginsTabProps> = ({
   onSaveConfig,
   onRefresh,
   onNotify,
+  canManage = true,
+  canManageSystem = true,
 }) => {
   const { confirm, dialog } = useConfirm();
   const [reloading, setReloading] = useState(false);
@@ -439,18 +443,20 @@ export const PluginsTab: React.FC<PluginsTabProps> = ({
               <p className="text-xs text-slate-400 mt-1">{p.manifest.description}</p>
             </div>
 
-            <button
-              type="button"
-              onClick={() => void handleTogglePlugin(p)}
-              title={p.enabled ? 'Disable Plugin' : 'Enable Plugin'}
-              className={`p-2 rounded-lg border transition ${
-                p.enabled
-                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20'
-                  : 'bg-slate-950 border-slate-800 text-slate-500 hover:text-slate-300'
-              }`}
-            >
-              <Power className="w-4 h-4" />
-            </button>
+            {canManage && (
+              <button
+                type="button"
+                onClick={() => void handleTogglePlugin(p)}
+                title={p.enabled ? 'Disable Plugin' : 'Enable Plugin'}
+                className={`p-2 rounded-lg border transition ${
+                  p.enabled
+                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20'
+                    : 'bg-slate-950 border-slate-800 text-slate-500 hover:text-slate-300'
+                }`}
+              >
+                <Power className="w-4 h-4" />
+              </button>
+            )}
           </div>
 
           <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -564,15 +570,17 @@ export const PluginsTab: React.FC<PluginsTabProps> = ({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => void handleReload()}
-          disabled={reloading}
-          className="inline-flex items-center gap-2 px-3.5 py-2 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white text-xs font-semibold rounded-lg transition"
-        >
-          <RefreshCw className={`w-4 h-4 ${reloading ? 'animate-spin' : ''}`} />
-          <span>{reloading ? 'Scanning...' : 'Re-Scan Plugin Directory'}</span>
-        </button>
+        {canManage && (
+          <button
+            type="button"
+            onClick={() => void handleReload()}
+            disabled={reloading}
+            className="inline-flex items-center gap-2 px-3.5 py-2 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white text-xs font-semibold rounded-lg transition"
+          >
+            <RefreshCw className={`w-4 h-4 ${reloading ? 'animate-spin' : ''}`} />
+            <span>{reloading ? 'Scanning...' : 'Re-Scan Plugin Directory'}</span>
+          </button>
+        )}
       </div>
 
       <div className="bg-gradient-to-r from-slate-900 via-indigo-950/40 to-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
@@ -660,7 +668,7 @@ export const PluginsTab: React.FC<PluginsTabProps> = ({
             Refresh catalog
           </button>
         </div>
-        {onSaveConfig ? (
+          {onSaveConfig && canManageSystem ? (
           <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-4 space-y-3">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
               Marketplace registry

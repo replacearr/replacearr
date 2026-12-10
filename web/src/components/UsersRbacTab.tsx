@@ -22,6 +22,7 @@ interface UsersRbacTabProps {
   permissions: string[];
   onRefresh: () => Promise<void>;
   onNotify: (msg: string, isError?: boolean) => void;
+  canManage?: boolean;
 }
 
 const DEFAULT_PERMISSIONS = [
@@ -59,6 +60,7 @@ export const UsersRbacTab: React.FC<UsersRbacTabProps> = ({
   permissions,
   onRefresh,
   onNotify,
+  canManage = true,
 }) => {
   const { confirm, dialog } = useConfirm();
   const allPerms = permissions.length > 0 ? permissions : DEFAULT_PERMISSIONS;
@@ -235,16 +237,18 @@ export const UsersRbacTab: React.FC<UsersRbacTabProps> = ({
             </div>
           </div>
 
-          <button
-            onClick={() => {
-              setNewRoleId(roles[0]?.id || 1);
-              setShowUserModal(true);
-            }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-lg transition"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Add User</span>
-          </button>
+          {canManage && (
+            <button
+              onClick={() => {
+                setNewRoleId(roles[0]?.id || 1);
+                setShowUserModal(true);
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-lg transition"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Add User</span>
+            </button>
+          )}
         </div>
 
         <div className="overflow-x-auto">
@@ -281,8 +285,9 @@ export const UsersRbacTab: React.FC<UsersRbacTabProps> = ({
                   <td className="py-3 px-4">
                     <select
                       value={u.roleId}
+                      disabled={!canManage}
                       onChange={(e) => handleToggleUserRole(u, Number(e.target.value))}
-                      className="px-2.5 py-1 bg-slate-950 border border-slate-800 rounded-lg text-xs text-indigo-300 font-medium"
+                      className="px-2.5 py-1 bg-slate-950 border border-slate-800 rounded-lg text-xs text-indigo-300 font-medium disabled:opacity-60"
                     >
                       {roles.map((r) => (
                         <option key={r.id} value={r.id}>
@@ -314,7 +319,7 @@ export const UsersRbacTab: React.FC<UsersRbacTabProps> = ({
                     </span>
                   </td>
                   <td className="py-3 px-4 text-right">
-                    {u.username !== 'admin' && (
+                    {canManage && u.username !== 'admin' && (
                       <button
                         onClick={() => handleDeleteUser(u)}
                         className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition"
@@ -346,13 +351,15 @@ export const UsersRbacTab: React.FC<UsersRbacTabProps> = ({
               </div>
             </div>
 
-            <button
-              onClick={() => setShowNewRoleModal(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg transition"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>New Role</span>
-            </button>
+            {canManage && (
+              <button
+                onClick={() => setShowNewRoleModal(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg transition"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>New Role</span>
+              </button>
+            )}
           </div>
 
           {/* Role Selector Pills */}
@@ -404,7 +411,7 @@ export const UsersRbacTab: React.FC<UsersRbacTabProps> = ({
                       <input
                         type="checkbox"
                         checked={Boolean(checked)}
-                        disabled={activeRole.name === 'admin'}
+                        disabled={!canManage || activeRole.name === 'admin'}
                         onChange={() => handleToggleRolePermission(activeRole, perm)}
                         className="w-3.5 h-3.5 accent-emerald-500 rounded"
                       />
@@ -432,35 +439,37 @@ export const UsersRbacTab: React.FC<UsersRbacTabProps> = ({
             </div>
           </div>
 
-          <form onSubmit={handleCreateApiKey} className="space-y-3 bg-slate-950 p-3.5 rounded-xl border border-slate-800">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <input
-                type="text"
-                value={keyName}
-                onChange={(e) => setKeyName(e.target.value)}
-                placeholder="Key label (e.g. Overseerr, Bazarr)..."
-                className="sm:col-span-2 px-3 py-2 bg-slate-900 border border-slate-800 rounded-lg text-xs text-white"
-              />
-              <select
-                value={keyScope}
-                onChange={(e) => setKeyScope(e.target.value)}
-                className="px-2.5 py-2 bg-slate-900 border border-slate-800 rounded-lg text-xs text-amber-300 font-mono"
+          {canManage && (
+            <form onSubmit={handleCreateApiKey} className="space-y-3 bg-slate-950 p-3.5 rounded-xl border border-slate-800">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <input
+                  type="text"
+                  value={keyName}
+                  onChange={(e) => setKeyName(e.target.value)}
+                  placeholder="Key label (e.g. Overseerr, Bazarr)..."
+                  className="sm:col-span-2 px-3 py-2 bg-slate-900 border border-slate-800 rounded-lg text-xs text-white"
+                />
+                <select
+                  value={keyScope}
+                  onChange={(e) => setKeyScope(e.target.value)}
+                  className="px-2.5 py-2 bg-slate-900 border border-slate-800 rounded-lg text-xs text-amber-300 font-mono"
+                >
+                  <option value="all">scope: all</option>
+                  <option value="sonarr">scope: sonarr</option>
+                  <option value="radarr">scope: radarr</option>
+                  <option value="lidarr">scope: lidarr</option>
+                  <option value="readarr">scope: readarr</option>
+                  <option value="prowlarr">scope: prowlarr</option>
+                </select>
+              </div>
+              <button
+                type="submit"
+                className="w-full py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold rounded-lg transition"
               >
-                <option value="all">scope: all</option>
-                <option value="sonarr">scope: sonarr</option>
-                <option value="radarr">scope: radarr</option>
-                <option value="lidarr">scope: lidarr</option>
-                <option value="readarr">scope: readarr</option>
-                <option value="prowlarr">scope: prowlarr</option>
-              </select>
-            </div>
-            <button
-              type="submit"
-              className="w-full py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold rounded-lg transition"
-            >
-              + Generate Scoped API Key
-            </button>
-          </form>
+                + Generate Scoped API Key
+              </button>
+            </form>
+          )}
 
           {latestCreatedKey && (
             <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 space-y-1.5">
@@ -518,13 +527,15 @@ export const UsersRbacTab: React.FC<UsersRbacTabProps> = ({
                       )}
                     </button>
                   )}
-                  <button
-                    onClick={() => handleDeleteApiKey(k)}
-                    className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10"
-                    title="Revoke API Key"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  {canManage && (
+                    <button
+                      onClick={() => handleDeleteApiKey(k)}
+                      className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10"
+                      title="Revoke API Key"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                 </div>
               </div>
             ))}

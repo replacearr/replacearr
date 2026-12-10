@@ -35,3 +35,5 @@ jwt_secret.key
 *.swp
 *.swo
 coverage.out
+
+.agents

@@ -42,6 +42,7 @@ import {
   viewLabel,
 } from './nav';
 import type { NavView } from './nav';
+import { hasPermission } from './permissions';
 import { isKnownView, readViewFromLocation, syncViewToHistory } from './viewHistory';
 import { SideNav } from './components/nav/SideNav';
 import { LoginView } from './components/LoginView';
@@ -142,7 +143,32 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [mobileNavOpen]);
 
-  const loadAllData = useCallback(async () => {
+  const clearSessionState = useCallback(() => {
+    setOverview(null);
+    setSeries([]);
+    setMovies([]);
+    setArtists([]);
+    setAuthors([]);
+    setBooks([]);
+    setEditions([]);
+    setIndexers([]);
+    setDefinitions([]);
+    setQueue([]);
+    setClients([]);
+    setProfiles([]);
+    setRootFolders([]);
+    setPlugins([]);
+    setUsers([]);
+    setRoles([]);
+    setApiKeys([]);
+    setPermissions([]);
+    setAppConfig(null);
+    setInteractiveSearch(null);
+  }, []);
+
+  const loadAllData = useCallback(async (explicitPerms?: string[]) => {
+    const activePerms = explicitPerms ?? userPermissionsRef.current;
+    const can = (perm: string) => hasPermission(activePerms, perm);
     setRefreshing(true);
     try {
       const [
@@ -166,28 +192,28 @@ export const App: React.FC = () => {
         perms,
         cfg,
       ] = await Promise.all([
-        api.getOverview().catch(() => null),
-        api.getSeries().catch(() => []),
-        api.getMovies().catch(() => []),
-        api.getArtists().catch(() => []),
-        api.getAuthors().catch(() => []),
-        api.getBooks().catch(() => []),
-        api.getEditions().catch(() => []),
-        api.getIndexers().catch(() => []),
-        api.getCardigannDefinitions().catch(() => []),
-        api.getQueue().catch(() => []),
-        api.getDownloadClients().catch(() => []),
-        api.getProfiles().catch(() => []),
-        api.getRootFolders().catch(() => []),
-        api.getPlugins().catch(() => []),
-        api.getUsers().catch(() => []),
-        api.getRoles().catch(() => []),
-        api.getApiKeys().catch(() => []),
+        can('system:read') ? api.getOverview().catch(() => null) : Promise.resolve(null),
+        can('tv:read') ? api.getSeries().catch(() => []) : Promise.resolve([]),
+        can('movies:read') ? api.getMovies().catch(() => []) : Promise.resolve([]),
+        can('music:read') ? api.getArtists().catch(() => []) : Promise.resolve([]),
+        can('books:read') ? api.getAuthors().catch(() => []) : Promise.resolve([]),
+        can('books:read') ? api.getBooks().catch(() => []) : Promise.resolve([]),
+        can('books:read') ? api.getEditions().catch(() => []) : Promise.resolve([]),
+        can('indexers:read') ? api.getIndexers().catch(() => []) : Promise.resolve([]),
+        can('indexers:read') ? api.getCardigannDefinitions().catch(() => []) : Promise.resolve([]),
+        can('downloads:read') ? api.getQueue().catch(() => []) : Promise.resolve([]),
+        can('downloads:read') ? api.getDownloadClients().catch(() => []) : Promise.resolve([]),
+        can('profiles:read') ? api.getProfiles().catch(() => []) : Promise.resolve([]),
+        can('profiles:read') ? api.getRootFolders().catch(() => []) : Promise.resolve([]),
+        can('plugins:read') ? api.getPlugins().catch(() => []) : Promise.resolve([]),
+        can('users:read') ? api.getUsers().catch(() => []) : Promise.resolve([]),
+        can('users:read') ? api.getRoles().catch(() => []) : Promise.resolve([]),
+        can('users:read') ? api.getApiKeys().catch(() => []) : Promise.resolve([]),
         api.getPermissions().catch(() => []),
-        api.getConfig().catch(() => null),
+        can('system:read') ? api.getConfig().catch(() => null) : Promise.resolve(null),
       ]);
 
-      if (ov) setOverview(ov);
+      setOverview(ov);
       setSeries(sr);
       setMovies(mv);
       setArtists(ar);
@@ -239,6 +265,8 @@ export const App: React.FC = () => {
         };
         setAppConfig(normalized);
         applyUiPreferences(normalized.ui);
+      } else {
+        setAppConfig(null);
       }
     } finally {
       setRefreshing(false);
@@ -246,6 +274,7 @@ export const App: React.FC = () => {
   }, []);
 
   const refreshQueue = useCallback(async () => {
+    if (!hasPermission(userPermissionsRef.current, 'downloads:read')) return;
     try {
       const q = await api.getQueue();
       setQueue(q);
@@ -263,18 +292,20 @@ export const App: React.FC = () => {
       }
       try {
         const res = await api.me();
+        userPermissionsRef.current = res.user.permissions ?? [];
         setUser(res.user);
         setMasterApiKey(res.masterApiKey || '');
-        await loadAllData();
+        await loadAllData(res.user.permissions);
       } catch {
         setStoredToken(null);
         setUser(null);
+        clearSessionState();
       } finally {
         setAuthChecking(false);
       }
     };
     void checkSession();
-  }, [loadAllData]);
+  }, [loadAllData, clearSessionState]);
 
   const browserPluginEnabled = plugins.some(
     (p) => p.manifest.id === BROWSER_PLUGIN_ID && p.enabled
@@ -289,16 +320,19 @@ export const App: React.FC = () => {
 
   const handleLogin = async (username: string, password: string, rememberMe: boolean) => {
     const res = await api.login(username, password, rememberMe);
+    userPermissionsRef.current = res.user.permissions ?? [];
     setUser(res.user);
     setMasterApiKey(res.masterApiKey || '');
-    await loadAllData();
+    await loadAllData(res.user.permissions);
     notify(`Signed in as ${res.user.username} (${res.user.roleName})`);
   };
 
   const handleLogout = async () => {
     await api.logout();
+    userPermissionsRef.current = [];
     setUser(null);
     setMasterApiKey('');
+    clearSessionState();
   };
 
   const handleInteractiveSearch = (req: ReleaseSearchRequest) => {
@@ -539,6 +573,22 @@ export const App: React.FC = () => {
   const mediaSub = media ? activeView.split('.')[1] : null;
   const settingsPage = settingsPageFromView(activeView);
 
+  const canTVWrite = hasPermission(userPermissions, 'tv:write');
+  const canTVDelete = hasPermission(userPermissions, 'tv:delete');
+  const canMoviesWrite = hasPermission(userPermissions, 'movies:write');
+  const canMoviesDelete = hasPermission(userPermissions, 'movies:delete');
+  const canMusicWrite = hasPermission(userPermissions, 'music:write');
+  const canMusicDelete = hasPermission(userPermissions, 'music:delete');
+  const canBooksWrite = hasPermission(userPermissions, 'books:write');
+  const canBooksDelete = hasPermission(userPermissions, 'books:delete');
+  const canIndexersWrite = hasPermission(userPermissions, 'indexers:write');
+  const canIndexersSearch = hasPermission(userPermissions, 'indexers:search');
+  const canDownloadsWrite = hasPermission(userPermissions, 'downloads:write');
+  const canProfilesWrite = hasPermission(userPermissions, 'profiles:write');
+  const canPluginsManage = hasPermission(userPermissions, 'plugins:manage');
+  const canUsersManage = hasPermission(userPermissions, 'users:manage');
+  const canSystemManage = hasPermission(userPermissions, 'system:manage');
+
   const renderMediaLibrary = () => {
     if (!media || mediaSub !== 'library') return null;
     if (media === 'series') {
@@ -554,6 +604,10 @@ export const App: React.FC = () => {
           openAddPanel={pendingOpenAdd}
           openAddNonce={addPanelNonce}
           onAddPanelOpened={() => setPendingOpenAdd(false)}
+          canWrite={canTVWrite}
+          canDelete={canTVDelete}
+          canSearch={canIndexersSearch}
+          canGrab={canDownloadsWrite}
         />
       );
     }
@@ -569,6 +623,10 @@ export const App: React.FC = () => {
           openAddPanel={pendingOpenAdd}
           openAddNonce={addPanelNonce}
           onAddPanelOpened={() => setPendingOpenAdd(false)}
+          canWrite={canMoviesWrite}
+          canDelete={canMoviesDelete}
+          canSearch={canIndexersSearch}
+          canGrab={canDownloadsWrite}
         />
       );
     }
@@ -584,6 +642,9 @@ export const App: React.FC = () => {
           openAddPanel={pendingOpenAdd}
           openAddNonce={addPanelNonce}
           onAddPanelOpened={() => setPendingOpenAdd(false)}
+          canWrite={canMusicWrite}
+          canDelete={canMusicDelete}
+          canSearch={canIndexersSearch}
         />
       );
     }
@@ -600,6 +661,9 @@ export const App: React.FC = () => {
         openAddPanel={pendingOpenAdd}
         openAddNonce={addPanelNonce}
         onAddPanelOpened={() => setPendingOpenAdd(false)}
+        canWrite={canBooksWrite}
+        canDelete={canBooksDelete}
+        canSearch={canIndexersSearch}
       />
     );
   };
@@ -765,6 +829,7 @@ export const App: React.FC = () => {
             onClose={() => setInteractiveSearch(null)}
             onRefresh={loadAllData}
             onNotify={notify}
+            canGrab={canDownloadsWrite}
           />
         )}
 
@@ -776,6 +841,7 @@ export const App: React.FC = () => {
               overview={overview}
               profiles={profiles}
               rootFolders={rootFolders}
+              userPermissions={userPermissions}
               onNavigate={(tab) => {
                 if (tab === 'series' || tab === 'movies' || tab === 'music' || tab === 'books') {
                   navigateTo(`${tab}.library`);
@@ -821,7 +887,12 @@ export const App: React.FC = () => {
           )}
 
           {media && mediaSub === 'blocklist' && (
-            <BlocklistPage media={media} appUi={appConfig?.ui} onNotify={notify} />
+            <BlocklistPage
+              media={media}
+              appUi={appConfig?.ui}
+              onNotify={notify}
+              canManage={canSystemManage}
+            />
           )}
 
           {activeView === 'indexers' && (
@@ -833,6 +904,9 @@ export const App: React.FC = () => {
               onSaveConfig={saveAppConfig}
               onRefresh={loadAllData}
               onNotify={notify}
+              canWrite={canIndexersWrite}
+              canSearch={canIndexersSearch}
+              canManageSystem={canSystemManage}
             />
           )}
 
@@ -847,6 +921,9 @@ export const App: React.FC = () => {
               onRefresh={loadAllData}
               onRefreshQueue={refreshQueue}
               onNotify={notify}
+              canWrite={canDownloadsWrite}
+              canWriteProfiles={canProfilesWrite}
+              canManageSystem={canSystemManage}
             />
           )}
 
@@ -858,6 +935,8 @@ export const App: React.FC = () => {
               onSaveConfig={saveAppConfig}
               onRefresh={loadAllData}
               onNotify={notify}
+              canManage={canPluginsManage}
+              canManageSystem={canSystemManage}
             />
           )}
 
@@ -869,6 +948,7 @@ export const App: React.FC = () => {
               permissions={permissions}
               onRefresh={loadAllData}
               onNotify={notify}
+              canManage={canUsersManage}
             />
           )}
 
@@ -880,13 +960,16 @@ export const App: React.FC = () => {
               indexers={indexers}
               profiles={profiles}
               rootFolders={rootFolders}
+              userPermissions={userPermissions}
               onRefresh={loadAllData}
               onNotify={notify}
               onDirtyChange={setSettingsDirty}
               onNavigate={navigateTo}
               onSignedOut={() => {
+                userPermissionsRef.current = [];
                 setUser(null);
                 setMasterApiKey('');
+                clearSessionState();
               }}
               onConfigChange={(next) => {
                 setAppConfig(next);
@@ -899,7 +982,11 @@ export const App: React.FC = () => {
             <SystemStatusPage overview={overview} onNotify={notify} />
           )}
           {activeView === 'system.tasks' && (
-            <SystemTasksPage appUi={appConfig?.ui} onNotify={notify} />
+            <SystemTasksPage
+              appUi={appConfig?.ui}
+              onNotify={notify}
+              canManage={canSystemManage}
+            />
           )}
           {activeView === 'system.backup' && (
             <SystemBackupPage
@@ -907,6 +994,7 @@ export const App: React.FC = () => {
               onSave={saveAppConfig}
               onNotify={notify}
               appUi={appConfig?.ui}
+              canManage={canSystemManage}
             />
           )}
           {activeView === 'system.updates' && <SystemUpdatesPage onNotify={notify} />}
