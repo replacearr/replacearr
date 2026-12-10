@@ -55,6 +55,8 @@ type Service struct {
 	cfg          *config.Config
 	mu           sync.RWMutex
 	masterAPIKey string
+	bfCfg        domain.BruteForceConfig
+	limiter      *bruteForceLimiter
 }
 
 func NewService(store *db.Store, cfg *config.Config) (*Service, error) {
@@ -74,14 +76,77 @@ func NewService(store *db.Store, cfg *config.Config) (*Service, error) {
 		cfg.JWTSecret = "replacearr-default-jwt-secret-key-32b"
 	}
 
+	bfCfg := domain.DefaultAppConfig().Security.BruteForce
+	if appCfg, err := store.GetAppConfig(); err == nil {
+		bfCfg = appCfg.Security.BruteForce
+	}
+	bfCfg.Normalize()
+
 	s := &Service{
-		store: store,
-		cfg:   cfg,
+		store:   store,
+		cfg:     cfg,
+		bfCfg:   bfCfg,
+		limiter: newBruteForceLimiter(),
 	}
 	if err := s.EnsureBootstrap(); err != nil {
 		return nil, err
 	}
 	return s, nil
+}
+
+// SetBruteForceConfig updates the active brute force protection rules.
+// Disabling a bucket immediately clears any active lockouts for that bucket.
+func (s *Service) SetBruteForceConfig(cfg domain.BruteForceConfig) {
+	cfg.Normalize()
+	s.mu.Lock()
+	s.bfCfg = cfg
+	s.mu.Unlock()
+	if s.limiter != nil {
+		if !cfg.Login.Enabled {
+			s.limiter.Clear(bucketLogin)
+		}
+		if !cfg.API.Enabled {
+			s.limiter.Clear(bucketAPI)
+		}
+	}
+}
+
+// ClearBruteForceLockouts clears all active login and API brute force lockouts.
+func (s *Service) ClearBruteForceLockouts() {
+	if s.limiter != nil {
+		s.limiter.ClearAll()
+	}
+}
+
+func (s *Service) bruteForceRule(bucket bruteForceBucket) domain.BruteForceRule {
+	s.mu.RLock()
+	cfg := s.bfCfg
+	s.mu.RUnlock()
+	if bucket == bucketAPI {
+		return cfg.API
+	}
+	return cfg.Login
+}
+
+func (s *Service) checkBruteForce(bucket bruteForceBucket, ip string) (bool, time.Duration) {
+	if s.limiter == nil {
+		return true, 0
+	}
+	return s.limiter.Check(bucket, ip, s.bruteForceRule(bucket))
+}
+
+func (s *Service) recordBruteForceFailure(bucket bruteForceBucket, ip string) (bool, time.Duration) {
+	if s.limiter == nil {
+		return false, 0
+	}
+	return s.limiter.RecordFailure(bucket, ip, s.bruteForceRule(bucket))
+}
+
+func (s *Service) resetBruteForce(bucket bruteForceBucket, ip string) {
+	if s.limiter == nil {
+		return
+	}
+	s.limiter.Reset(bucket, ip)
 }
 
 func (s *Service) EnsureBootstrap() error {

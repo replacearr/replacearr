@@ -204,6 +204,10 @@ export const api = {
     return request('/api/v1/auth/sessions/revoke-others', { method: 'POST' });
   },
 
+  async clearAuthLockouts(): Promise<{ status: string }> {
+    return request('/api/v1/auth/lockouts/clear', { method: 'POST' });
+  },
+
   // Overview
   async getOverview(): Promise<OverviewResponse> {
     return request<OverviewResponse>('/api/v1/overview');

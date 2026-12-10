@@ -67,11 +67,43 @@ type HostConfig struct {
 	PendingRestart       bool   `json:"pendingRestart"`
 }
 
+type BruteForceRule struct {
+	Enabled        bool `json:"enabled"`
+	MaxAttempts    int  `json:"maxAttempts"`
+	LockoutMinutes int  `json:"lockoutMinutes"`
+}
+
+type BruteForceConfig struct {
+	Login BruteForceRule `json:"login"`
+	API   BruteForceRule `json:"api"`
+}
+
+func (b *BruteForceConfig) Normalize() {
+	b.Login.Normalize()
+	b.API.Normalize()
+}
+
+func (r *BruteForceRule) Normalize() {
+	if r.MaxAttempts < 1 {
+		r.MaxAttempts = 3
+	}
+	if r.MaxAttempts > 1000 {
+		r.MaxAttempts = 1000
+	}
+	if r.LockoutMinutes < 1 {
+		r.LockoutMinutes = 30
+	}
+	if r.LockoutMinutes > 10080 {
+		r.LockoutMinutes = 10080
+	}
+}
+
 type SecurityConfig struct {
-	AuthenticationMethod   string `json:"authenticationMethod"`
-	AuthenticationRequired string `json:"authenticationRequired"`
-	CertificateValidation  string `json:"certificateValidation"`
-	APIKey                 string `json:"apiKey"`
+	AuthenticationMethod   string           `json:"authenticationMethod"`
+	AuthenticationRequired string           `json:"authenticationRequired"`
+	CertificateValidation  string           `json:"certificateValidation"`
+	APIKey                 string           `json:"apiKey"`
+	BruteForce             BruteForceConfig `json:"bruteForce"`
 }
 
 type ProxyConfig struct {
@@ -316,6 +348,18 @@ func DefaultAppConfig() AppConfig {
 			AuthenticationMethod:   "forms",
 			AuthenticationRequired: "enabled",
 			CertificateValidation:  "enabled",
+			BruteForce: BruteForceConfig{
+				Login: BruteForceRule{
+					Enabled:        true,
+					MaxAttempts:    3,
+					LockoutMinutes: 30,
+				},
+				API: BruteForceRule{
+					Enabled:        true,
+					MaxAttempts:    3,
+					LockoutMinutes: 30,
+				},
+			},
 		},
 		Proxy: ProxyConfig{
 			Type:                 "http",
@@ -517,6 +561,7 @@ func (c *AppConfig) Normalize() {
 	}
 
 	c.Security.AuthenticationMethod = "forms"
+	c.Security.BruteForce.Normalize()
 	if c.Updates.Mechanism == "" {
 		c.Updates.Mechanism = "docker"
 	}
