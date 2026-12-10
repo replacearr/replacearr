@@ -173,3 +173,114 @@ func TestFingerprintOpenPortIntegration(t *testing.T) {
 		t.Fatalf("got %s", res.Implementation)
 	}
 }
+
+func TestFingerprintEdgeCases(t *testing.T) {
+	// URL helper branches.
+	if got := transmissionRPC("http://h:9091/transmission/rpc/"); got != "http://h:9091/transmission/rpc" {
+		t.Fatalf("got %q", got)
+	}
+	if got := transmissionRPC("http://h:9091/transmission"); got != "http://h:9091/transmission/rpc" {
+		t.Fatalf("got %q", got)
+	}
+	if got := delugeJSON("http://h:8112/json"); got != "http://h:8112/json" {
+		t.Fatalf("got %q", got)
+	}
+	if got := nzbgetJSONRPC("http://h:6789/jsonrpc"); got != "http://h:6789/jsonrpc" {
+		t.Fatalf("got %q", got)
+	}
+
+	// Transmission 409 without header, 401 Basic, 403 unauthorized, 200 false.
+	cases := []struct {
+		name   string
+		status int
+		header string
+		body   string
+		want   bool
+	}{
+		{"409 no header", http.StatusConflict, "", "", true},
+		{"401 basic", http.StatusUnauthorized, `Basic realm="Transmission"`, "", true},
+		{"403 body unauthorized", http.StatusForbidden, "", "403 Unauthorized", true},
+		{"403 other", http.StatusForbidden, "", "nope", false},
+		{"200 plain", http.StatusOK, "", "ok", false},
+	}
+	for _, tc := range cases {
+		t.Run("transmission_"+tc.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				if tc.header != "" {
+					w.Header().Set("WWW-Authenticate", tc.header)
+				}
+				w.WriteHeader(tc.status)
+				_, _ = w.Write([]byte(tc.body))
+			}))
+			defer srv.Close()
+			if got := fingerprintTransmission(context.Background(), srv.Client(), srv.URL); got != tc.want {
+				t.Fatalf("got %v, want %v", got, tc.want)
+			}
+		})
+	}
+
+	// qBittorrent non-version 200 and 500.
+	qbitBad := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/v2/app/version" {
+			_, _ = w.Write([]byte("not-a-version"))
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer qbitBad.Close()
+	if fingerprintQBittorrent(context.Background(), qbitBad.Client(), qbitBad.URL) {
+		t.Fatal("non-version 200 should not match qBittorrent")
+	}
+
+	qbit500 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer qbit500.Close()
+	if fingerprintQBittorrent(context.Background(), qbit500.Client(), qbit500.URL) {
+		t.Fatal("500 should not match qBittorrent")
+	}
+
+	// Deluge, SABnzbd, NZBGet negative cases (non-200, invalid JSON, empty JSON).
+	invalidJSON := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("{not json"))
+	}))
+	defer invalidJSON.Close()
+	if fingerprintDeluge(context.Background(), invalidJSON.Client(), invalidJSON.URL) {
+		t.Fatal("invalid JSON should not match Deluge")
+	}
+	if fingerprintSABnzbd(context.Background(), invalidJSON.Client(), invalidJSON.URL) {
+		t.Fatal("invalid JSON should not match SABnzbd")
+	}
+	if fingerprintNZBGet(context.Background(), invalidJSON.Client(), invalidJSON.URL) {
+		t.Fatal("invalid JSON should not match NZBGet")
+	}
+
+	emptyJSON := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	defer emptyJSON.Close()
+	if fingerprintSABnzbd(context.Background(), emptyJSON.Client(), emptyJSON.URL) {
+		t.Fatal("empty JSON should not match SABnzbd")
+	}
+	if fingerprintDeluge(context.Background(), emptyJSON.Client(), emptyJSON.URL) {
+		t.Fatal("empty JSON should not match Deluge")
+	}
+	if fingerprintNZBGet(context.Background(), emptyJSON.Client(), emptyJSON.URL) {
+		t.Fatal("empty JSON should not match NZBGet")
+	}
+
+	// fingerprintOpenPort: no match, canceled context, and invalid host.
+	_, portStr, _ := net.SplitHostPort(emptyJSON.Listener.Addr().String())
+	port, _ := strconv.Atoi(portStr)
+	if _, ok := fingerprintOpenPort(context.Background(), openPort{Host: "127.0.0.1", Port: port}); ok {
+		t.Fatal("expected no match on empty JSON server")
+	}
+	canceledCtx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, ok := fingerprintOpenPort(canceledCtx, openPort{Host: "127.0.0.1", Port: port}); ok {
+		t.Fatal("expected false on canceled context")
+	}
+	if _, ok := fingerprintOpenPort(context.Background(), openPort{Host: "bad host name", Port: 8080}); ok {
+		t.Fatal("expected false on invalid host")
+	}
+}

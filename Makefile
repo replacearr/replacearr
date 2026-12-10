@@ -18,6 +18,7 @@ EMBED_DIST := internal/webui/dist
         openvpn openvpn-test openvpn-stop \
         build-web build-backend build-plugins build test test-go test-web \
         sync-definitions \
+        hooks secrets \
         clean clean-all
 
 help: ## Show all available make targets
@@ -45,6 +46,12 @@ openvpn-stop: ## Stop and remove the standalone OpenVPN test container
 
 # Sparse-clone Prowlarr/Indexers definitions/v11 into ./definitions (Replacearr-owned catalog).
 # Existing files under ./definitions are replaced; runtime copies under ./config/definitions are untouched.
+hooks: ## Enable the gitleaks pre-commit hook for this clone
+	./scripts/enable-git-hooks.sh
+
+secrets: ## Scan git history for committed secrets
+	./scripts/gitleaks.sh detect --redact --config .gitleaks.toml
+
 sync-definitions: ## Refresh bundled Cardigann YAML definitions from Prowlarr/Indexers (v11)
 	@echo "==> Syncing indexer YAML definitions from Prowlarr/Indexers (definitions/v11)..."
 	@tmpdir=$$(mktemp -d) && \

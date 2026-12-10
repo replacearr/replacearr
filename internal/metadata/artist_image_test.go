@@ -2,6 +2,7 @@ package metadata
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -189,5 +190,154 @@ func TestResolveArtistImageRecoversAfterTransient429(t *testing.T) {
 	}
 	if got := hits.Load(); got != 3 {
 		t.Fatalf("hits=%d want 3", got)
+	}
+}
+
+func TestArtistImagePosterAndHelpers(t *testing.T) {
+	img := ArtistImagePoster("  https://cdn.example/a.jpg  ")
+	if img.CoverType != "poster" || img.URL != "https://cdn.example/a.jpg" || img.RemoteURL != "https://cdn.example/a.jpg" {
+		t.Fatalf("ArtistImagePoster = %+v", img)
+	}
+
+	// Negative attempt clamps to 0.
+	if got := artistImageBackoffDelay(-2); got != artistImageBackoffDelay(0) {
+		t.Fatalf("negative attempt backoff = %v", got)
+	}
+
+	// commonsThumbURL variants.
+	if got := commonsThumbURL("https://commons.wikimedia.org/wiki/Special:FilePath/A.jpg?foo=1", 0); got != "https://commons.wikimedia.org/wiki/Special:FilePath/A.jpg?foo=1&width=128" {
+		t.Fatalf("existing query thumb = %q", got)
+	}
+	if got := commonsThumbURL("File:My Band.jpg", 64); got != "https://commons.wikimedia.org/wiki/Special:FilePath/My_Band.jpg?width=64" {
+		t.Fatalf("File: thumb = %q", got)
+	}
+
+	// Base URL defaults on nil / empty Service.
+	var nilSvc *Service
+	if nilSvc.wikidataSPARQLBase() != defaultWikidataSPARQL {
+		t.Fatalf("nil wikidata base = %q", nilSvc.wikidataSPARQLBase())
+	}
+	if nilSvc.deezerAPIBase() != defaultDeezerBase {
+		t.Fatalf("nil deezer base = %q", nilSvc.deezerAPIBase())
+	}
+
+	// sleepArtistImage with d <= 0 and canceled context.
+	if err := sleepArtistImage(context.Background(), 0); err != nil {
+		t.Fatalf("sleep 0: %v", err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := sleepArtistImage(ctx, time.Second); !errors.Is(err, context.Canceled) {
+		t.Fatalf("sleep canceled = %v", err)
+	}
+
+	// waitArtistImage with canceled context and non-zero interval.
+	prevInterval := artistImageMinInterval
+	artistImageMinInterval = time.Second
+	artistImageLimiter.mu.Lock()
+	artistImageLimiter.last = time.Now()
+	artistImageLimiter.mu.Unlock()
+	t.Cleanup(func() {
+		artistImageMinInterval = prevInterval
+		artistImageLimiter.mu.Lock()
+		artistImageLimiter.last = time.Time{}
+		artistImageLimiter.mu.Unlock()
+	})
+	if err := waitArtistImage(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("waitArtistImage canceled = %v", err)
+	}
+}
+
+func TestArtistImageErrorBranches(t *testing.T) {
+	withFastArtistImageRetries(t)
+
+	// Both empty -> ("", nil).
+	s := New()
+	if u, err := s.ResolveArtistImage(context.Background(), " ", " "); err != nil || u != "" {
+		t.Fatalf("empty args: u=%q err=%v", u, err)
+	}
+
+	// Invalid URL in artistImageDoGET.
+	if _, _, err := s.artistImageDoGET(context.Background(), "://bad-url", ""); err == nil {
+		t.Fatal("expected error for invalid URL")
+	}
+
+	// Transport error retries and exhausts.
+	errSvc := New(WithHTTPClient(&http.Client{
+		Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+			return nil, errors.New("connection reset")
+		}),
+	}))
+	if _, _, err := errSvc.artistImageDoGET(context.Background(), "https://example.com", ""); err == nil {
+		t.Fatal("expected transport error")
+	}
+
+	// Zero max attempts hits fallback lastErr.
+	prevAttempts := artistImageMaxAttempts
+	artistImageMaxAttempts = 0
+	_, _, err := s.artistImageDoGET(context.Background(), "https://example.com", "")
+	artistImageMaxAttempts = prevAttempts
+	if err == nil {
+		t.Fatal("expected error when max attempts is 0")
+	}
+
+	// Wikidata and Deezer non-transient errors, invalid JSON, and empty/fallback payloads.
+	var mode string
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch mode {
+		case "status400":
+			w.WriteHeader(http.StatusBadRequest)
+		case "badjson":
+			_, _ = w.Write([]byte("{invalid"))
+		case "empty":
+			if strings.Contains(r.URL.Path, "sparql") {
+				_, _ = w.Write([]byte(`{"results":{"bindings":[{"img":{"value":"  "}}]}}`))
+			} else {
+				_, _ = w.Write([]byte(`{"data":[]}`))
+			}
+		case "deezer-empty-pics":
+			_, _ = w.Write([]byte(`{"data":[{"name":"Other"}]}`))
+		case "deezer-fallback-pic":
+			_, _ = w.Write([]byte(`{"data":[{"name":"Other","picture":"https://cdn.example/pic.jpg"}]}`))
+		}
+	}))
+	defer ts.Close()
+
+	svc := New(WithHTTPClient(ts.Client()))
+	svc.wikidataSPARQL = ts.URL + "/sparql"
+	svc.deezerBase = ts.URL
+
+	mode = "status400"
+	if _, err := svc.wikidataArtistImage(context.Background(), "id"); err == nil {
+		t.Fatal("expected wikidata 400 error")
+	}
+	if _, err := svc.deezerArtistImage(context.Background(), "name"); err == nil {
+		t.Fatal("expected deezer 400 error")
+	}
+
+	mode = "badjson"
+	if _, err := svc.wikidataArtistImage(context.Background(), "id"); err == nil {
+		t.Fatal("expected wikidata badjson error")
+	}
+	if _, err := svc.deezerArtistImage(context.Background(), "name"); err == nil {
+		t.Fatal("expected deezer badjson error")
+	}
+
+	mode = "empty"
+	if u, err := svc.wikidataArtistImage(context.Background(), "id"); err != nil || u != "" {
+		t.Fatalf("wikidata empty value: u=%q err=%v", u, err)
+	}
+	if u, err := svc.deezerArtistImage(context.Background(), "name"); err != nil || u != "" {
+		t.Fatalf("deezer empty data: u=%q err=%v", u, err)
+	}
+
+	mode = "deezer-empty-pics"
+	if u, err := svc.deezerArtistImage(context.Background(), "name"); err != nil || u != "" {
+		t.Fatalf("deezer empty pics: u=%q err=%v", u, err)
+	}
+
+	mode = "deezer-fallback-pic"
+	if u, err := svc.deezerArtistImage(context.Background(), "name"); err != nil || u != "https://cdn.example/pic.jpg" {
+		t.Fatalf("deezer fallback pic: u=%q err=%v", u, err)
 	}
 }

@@ -1,0 +1,16 @@
+title = "Replacearr"
+
+[extend]
+useDefault = true
+
+# Exact fixture strings already in git history. They are local defaults and tests,
+# not credentials. Add a new entry only for a value that is intentionally public.
+[allowlist]
+description = "Documented local defaults and test fixtures"
+regexTarget = "secret"
+regexes = [
+  '''0123456789abcdef0123456789abcdef''',
+  '''fedcba9876543210fedcba9876543210''',
+  '''test-jwt-secret-at-least-32-bytes-long''',
+  '''replacearr-default-jwt-secret-key-32b''',
+]

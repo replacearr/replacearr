@@ -64,3 +64,20 @@ func TestSidecarPath(t *testing.T) {
 		t.Fatalf("got %s want %s", got, want)
 	}
 }
+
+func TestOSHashErrors(t *testing.T) {
+	dir := t.TempDir()
+	// Missing file
+	if _, _, err := OSHash(filepath.Join(dir, "does-not-exist.mkv")); err == nil {
+		t.Fatal("expected error for missing file")
+	}
+	// File too small (< 128KB)
+	small := filepath.Join(dir, "small.mkv")
+	if err := os.WriteFile(small, make([]byte, 1024), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, size, err := OSHash(small)
+	if err == nil || size != 1024 {
+		t.Fatalf("expected too-small error with size 1024, got size=%d err=%v", size, err)
+	}
+}

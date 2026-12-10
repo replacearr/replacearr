@@ -35,6 +35,10 @@ if [ -d "${BUNDLED_DEFINITIONS}" ]; then
 	fi
 fi
 
+if [ -e .git ]; then
+	./scripts/enable-git-hooks.sh || echo "warning: could not enable git hooks" >&2
+fi
+
 if [ ! -x "${WEB_DIR}/node_modules/.bin/vite" ]; then
 	echo "==> Installing frontend dependencies..."
 	(cd "${WEB_DIR}" && npm ci)
