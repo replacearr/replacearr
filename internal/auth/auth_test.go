@@ -134,6 +134,12 @@ func TestLoginJWTAndHandlersFlow(t *testing.T) {
 	if authCookie.MaxAge != 0 {
 		t.Fatalf("expected session cookie MaxAge 0, got %d", authCookie.MaxAge)
 	}
+	if !authCookie.HttpOnly {
+		t.Fatal("expected HttpOnly session cookie")
+	}
+	if authCookie.Secure {
+		t.Fatal("expected Secure false on plain HTTP")
+	}
 
 	// 2b. Remember-me login uses a persistent cookie
 	rememberBody, _ := json.Marshal(map[string]any{
@@ -142,6 +148,7 @@ func TestLoginJWTAndHandlersFlow(t *testing.T) {
 		"rememberMe": true,
 	})
 	req = httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", bytes.NewReader(rememberBody))
+	req.Header.Set("X-Forwarded-Proto", "https")
 	rec = httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
@@ -157,6 +164,9 @@ func TestLoginJWTAndHandlersFlow(t *testing.T) {
 	wantMaxAge := int(RememberTokenTTL.Seconds())
 	if rememberCookie == nil || rememberCookie.MaxAge != wantMaxAge {
 		t.Fatalf("expected remember-me MaxAge %d, got %+v", wantMaxAge, rememberCookie)
+	}
+	if !rememberCookie.Secure || !rememberCookie.HttpOnly {
+		t.Fatalf("expected Secure HttpOnly cookie behind HTTPS, got %+v", rememberCookie)
 	}
 
 	// 3. Call /api/v1/auth/me using Bearer JWT

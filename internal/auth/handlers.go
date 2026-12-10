@@ -74,14 +74,7 @@ func (s *Service) handleLogin(w http.ResponseWriter, r *http.Request) {
 		maxAge = int(RememberTokenTTL.Seconds())
 	}
 
-	http.SetCookie(w, &http.Cookie{
-		Name:     "replacearr_token",
-		Value:    token,
-		Path:     "/",
-		HttpOnly: true,
-		SameSite: http.SameSiteLaxMode,
-		MaxAge:   maxAge,
-	})
+	http.SetCookie(w, sessionCookie(r, token, maxAge))
 
 	masterKey := ""
 	if user.RoleName == "admin" || s.HasPermission(user, nil, domain.PermAdminAll) {
@@ -102,14 +95,7 @@ func (s *Service) handleLogout(w http.ResponseWriter, r *http.Request) {
 			_ = s.RevokeSession(sid)
 		}
 	}
-	http.SetCookie(w, &http.Cookie{
-		Name:     "replacearr_token",
-		Value:    "",
-		Path:     "/",
-		HttpOnly: true,
-		SameSite: http.SameSiteLaxMode,
-		MaxAge:   -1,
-	})
+	http.SetCookie(w, sessionCookie(r, "", -1))
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
@@ -161,14 +147,7 @@ func (s *Service) handleRevokeSession(w http.ResponseWriter, r *http.Request) {
 	current := SessionFromContext(r.Context())
 	killedCurrent := current != nil && current.ID == id
 	if killedCurrent {
-		http.SetCookie(w, &http.Cookie{
-			Name:     "replacearr_token",
-			Value:    "",
-			Path:     "/",
-			HttpOnly: true,
-			SameSite: http.SameSiteLaxMode,
-			MaxAge:   -1,
-		})
+		http.SetCookie(w, sessionCookie(r, "", -1))
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"status":         "revoked",
@@ -487,4 +466,30 @@ func (s *Service) handleClearLockouts(w http.ResponseWriter, _ *http.Request) {
 
 func (s *Service) handleListPermissions(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, domain.AllPermissions)
+}
+
+func sessionCookie(r *http.Request, value string, maxAge int) *http.Cookie {
+	return &http.Cookie{
+		Name:     "replacearr_token",
+		Value:    value,
+		Path:     "/",
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+		Secure:   requestIsHTTPS(r),
+		MaxAge:   maxAge,
+	}
+}
+
+func requestIsHTTPS(r *http.Request) bool {
+	if r != nil && r.TLS != nil {
+		return true
+	}
+	if r == nil {
+		return false
+	}
+	proto := r.Header.Get("X-Forwarded-Proto")
+	if i := strings.Index(proto, ","); i >= 0 {
+		proto = proto[:i]
+	}
+	return strings.EqualFold(strings.TrimSpace(proto), "https")
 }

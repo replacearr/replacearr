@@ -359,6 +359,9 @@ func (s *Server) handleLibraryImportScan(w http.ResponseWriter, r *http.Request)
 	if pageSize <= 0 {
 		pageSize = libraryimport.DefaultPageSize
 	}
+	if pageSize > 500 {
+		pageSize = 500
+	}
 	opts := libraryimport.ScanOptions{
 		Store:     s.store,
 		Meta:      s.meta,

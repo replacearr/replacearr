@@ -37,6 +37,9 @@ jobs:
           mkdir -p internal/webui/dist
           cp -a web/dist/. internal/webui/dist/
 
+      - name: Go vet
+        run: go vet ./...
+
       - name: Go tests with race and coverage
         run: go test -race -coverprofile=coverage.out ./...
 
