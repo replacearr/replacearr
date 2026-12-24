@@ -3,7 +3,7 @@
 # Go + Node image for local containerized development (docker-compose.yml).
 # Production image: docker/Dockerfile
 # ==============================================================================
-FROM golang:1.27-alpine@sha256:cf2fc05a29c7c40e7e14c6528ed5ca016d2b82daa1104c8004d9679589c7ed4d
+FROM golang:1.27-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa
 
 # Pin Air for reproducible live-reload builds (dev-only; not in production).
 ARG AIR_VERSION=v1.67.4
